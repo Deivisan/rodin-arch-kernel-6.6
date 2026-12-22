@@ -2621,3 +2621,5 @@ pkg_zip(
     out = "test_mappings.zip",
     visibility = ["//visibility:public"],
 )
+
+exports_files(["kernel/configs/rodin-arch.config"])
