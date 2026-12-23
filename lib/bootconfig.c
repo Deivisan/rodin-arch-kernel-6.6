@@ -692,6 +692,49 @@ static int __init __xbc_parse_keys(char *k)
 	return __xbc_add_key(k);
 }
 
+/* Rodin diagnostic: report only fixed labels, never raw boot data. */
+static const char * __init xbc_rodin_redefinition(struct xbc_node *node)
+{
+	static const char * const fields[] = {
+		"androidboot.slot_suffix",
+		"androidboot.dtb_idx",
+		"androidboot.dtbo_idx",
+		"androidboot.force_normal_boot",
+		"androidboot.hardware",
+		"androidboot.boot_devices",
+		"androidboot.veritymode",
+		"androidboot.verifiedbootstate",
+		"androidboot.vbmeta.device_state",
+		"androidboot.vbmeta.device",
+		"androidboot.vbmeta.avb_version",
+		"androidboot.veritymode.managed",
+		"androidboot.bootreason",
+		"androidboot.atm",
+		"androidboot.serialno",
+		"androidboot.oled_wp",
+		"androidboot.hwc",
+		"androidboot.serialconsole",
+		"androidboot.secureboot",
+		"androidboot.product.hardware.sku",
+	};
+	static char reason[96];
+	char key[XBC_KEYLEN_MAX];
+	int len;
+	unsigned int i;
+
+	len = xbc_node_compose_key(node, key, sizeof(key));
+	if (len > 0 && len < sizeof(key)) {
+		for (i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+			if (!strcmp(key, fields[i])) {
+				snprintf(reason, sizeof(reason),
+					 "Value is redefined [RDN-XBC:%s]", fields[i]);
+				return reason;
+			}
+		}
+	}
+	return "Value is redefined [RDN-XBC:other]";
+}
+
 static int __init xbc_parse_kv(char **k, char *v, int op)
 {
 	struct xbc_node *prev_parent = last_parent;
@@ -709,8 +752,25 @@ static int __init xbc_parse_kv(char **k, char *v, int op)
 
 	child = xbc_node_get_child(last_parent);
 	if (child && xbc_node_is_value(child)) {
-		if (op == '=')
-			return xbc_parse_error("Value is redefined", v);
+		if (op == '=') {
+			const char *msg = xbc_rodin_redefinition(last_parent);
+			int same = !strcmp(xbc_node_get_data(child), v);
+
+			/* Never guess a conflicting slot; report and keep the first value
+			 * for other duplicates in this diagnostic build.
+			 */
+			if ((!same && !strcmp(msg,
+			     "Value is redefined [RDN-XBC:androidboot.slot_suffix]")) ||
+			    c == ',' || c == '}')
+				return xbc_parse_error(msg, v);
+#ifdef __KERNEL__
+			pr_warn("bootconfig: %s; %s duplicate ignored\n", msg,
+				same ? "identical" : "conflicting");
+#endif
+			last_parent = prev_parent;
+			*k = next;
+			return 0;
+		}
 		if (op == ':') {
 			unsigned short nidx = child->next;
 
