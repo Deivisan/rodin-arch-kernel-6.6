@@ -34,7 +34,7 @@
     "psci-cooldown.patch": "de3f30f9ae7696e13decf322be750ca3b8f426fc1eb847c0126857c06b425f9e",
     "psci-default-on.patch": "51c0132e17f84bd7d88d0df3ef750f1e6578bf2ffc25b462b6507bc3f7c0ec94",
     "test_bundle_gate.py": "9f5abc70d801b83b048a5210ed19022bd199833853c3c19a8d15201219660ff9",
-    "test_control_build.py": "ceb975adfba4c992979fefcfd5eaee61d7299d7c92e2d431d0cb996713b2da3b",
+    "test_control_build.py": "4d06b04a284c6ba759c2b37d810716326e336595f5812e7a006931bf8942aecc",
     "vendor-reference.config": "de51080e6cc868a77d45dfffa683ec448837333991391ed1d830fc0d6dc2ac2d"
   },
   "kexec_review_config_sha256": "ce03f8976f90584942854e457b320944cd2aa46e61e2b495796fd49f3b20c699",
@@ -83,7 +83,16 @@
     "scheduler",
     "scheduler_ext",
     "cpuqos_v3",
-    "cpufreq_sugov_ext"
+    "cpufreq_sugov_ext",
+    "ufs_mediatek_mod",
+    "phy_mtk_ufs",
+    "reset_ti_syscon",
+    "clk_mt6899",
+    "clk_mt6899_peri",
+    "mt6363_regulator",
+    "mtk_spmi_pmic",
+    "spmi_mtk_pmif",
+    "mtk_dvfsrc_regulator"
   ],
   "vendor_config_base_sha256": "de51080e6cc868a77d45dfffa683ec448837333991391ed1d830fc0d6dc2ac2d",
   "vendor_install_output_measured_GiB": 3.8,

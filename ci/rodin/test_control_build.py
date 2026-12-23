@@ -23,6 +23,15 @@ class ControlTests(unittest.TestCase):
         self.assertGreaterEqual(self.cp['config_preflight_gib'],12)
         self.assertFalse(any(k.startswith('CONFIG_KEXEC') for k in c.cfg(c.HERE/'control.fragment')))
 
+    def test_ufs_closure_seeds_pinned(self):
+        seeds=self.cp['vendor_closure_seeds']
+        self.assertEqual(len(seeds),19)
+        self.assertEqual(len(set(seeds)),19)
+        for name in ('ufs_mediatek_mod','phy_mtk_ufs','reset_ti_syscon','clk_mt6899',
+                     'clk_mt6899_peri','mt6363_regulator','mtk_spmi_pmic','spmi_mtk_pmif',
+                     'mtk_dvfsrc_regulator'):
+            self.assertIn(name,seeds)
+
     def test_preflight_never_fetches_and_local_phases_blocked(self):
         with mock.patch.object(c,'subset_fetch',side_effect=AssertionError("fetch")),              mock.patch.object(c,'full_build',side_effect=AssertionError("compile")),              mock.patch.dict(c.os.environ,{'GITHUB_ACTIONS':'false'},clear=True):
             self.assertEqual(c.main(['preflight','--workspace',str(self.root/'work')]),0)

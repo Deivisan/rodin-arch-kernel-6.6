@@ -80,11 +80,18 @@ libera módulos.
 
 Alvo local comprovado de construção é
 `mgk_64_k66_customer_modules_install.user`, saída anterior ~3,8 GiB.
-Pinos selecionam 10 sementes (libarc4, mrdump, irq-dbg, rps_perf,
-aee_hangdet, mtk_core_ctl, scheduler, scheduler_ext, cpuqos_v3,
-cpufreq_sugov_ext) e resolvem dependências transitivas usando somente
+Pinos selecionam 19 sementes: as 10 de controle (libarc4, mrdump,
+irq-dbg, rps_perf, aee_hangdet, mtk_core_ctl, scheduler, scheduler_ext,
+cpuqos_v3, cpufreq_sugov_ext) mais as 9 da closure UFS histórica
+(ufs_mediatek_mod, phy_mtk_ufs, reset_ti_syscon, clk_mt6899,
+clk_mt6899_peri, mt6363_regulator, mtk_spmi_pmic, spmi_mtk_pmif,
+mtk_dvfsrc_regulator), e resolvem dependências transitivas usando somente
 metadata de modinfo/modprobe --show-*; CRC comparado a novo vmlinux.symvers
-mais exports dos módulos na closure declarada, fornecedor único.
+mais exports dos módulos na closure declarada, fornecedor único. A
+closure UFS de 18 módulos no build .143 histórico fechava por essas
+sementes; 14 dos 18 nomes estavam ausentes do bundle 51449754703 por
+não serem sementes, não por ausência de build. Esta execução pede o
+mesmo fechamento estático no core/device novos e não autoriza hardware.
 No par anterior a prova read-only alcançou **65 módulos**, 3.690
 imports core + 545 imports de módulos. Não é prova do perfil novo.
 O libarc4 ACK e device de mesmo release eram bytes distintos;
