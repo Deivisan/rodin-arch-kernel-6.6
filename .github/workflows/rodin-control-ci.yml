@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rodin-arch-kernel-ci
+  group: rodin-arch-kernel-ci-${{ inputs.phase }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   control-review:
