@@ -1,0 +1,4 @@
+# CFS + PSI + AMU review profile; no kexec and no power-policy changes.
+CONFIG_CFS_BANDWIDTH=y
+CONFIG_CMDLINE="console=ttynull stack_depot_disable=on kasan.stacktrace=off kvm-arm.mode=protected bootconfig ioremap_guard"
+CONFIG_ARM64_ERRATUM_3821522=y

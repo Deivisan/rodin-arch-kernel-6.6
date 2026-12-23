@@ -1,0 +1,8 @@
+# Requested restrictive file-load policy, expected to be blocked by the .143 Kconfig.
+# CONFIG_KEXEC is not set
+CONFIG_KEXEC_FILE=y
+CONFIG_KEXEC_SIG=y
+CONFIG_KEXEC_SIG_FORCE=y
+CONFIG_SIGNED_PE_FILE_VERIFICATION=y
+CONFIG_KEXEC_IMAGE_VERIFY_SIG=y
+# CONFIG_CRASH_DUMP is not set

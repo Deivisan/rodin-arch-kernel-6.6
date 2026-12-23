@@ -1,0 +1,71 @@
+name: Rodin Arch1 control profile (build-only)
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: "Capacity; minimal config; kexec policy review; full core; paired vendor"
+        required: true
+        default: preflight
+        type: choice
+        options:
+          - preflight
+          - config
+          - kexec-config
+          - core
+          - paired
+permissions:
+  contents: read
+concurrency:
+  group: rodin-arch-kernel-ci
+  cancel-in-progress: false
+jobs:
+  control-review:
+    if: github.repository == 'Deivisan/rodin-arch-kernel-6.6' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Checkout pinned recipe only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            ci/rodin
+            .github/workflows
+      - name: Offline recipe gates
+        run: python3 -B -m unittest discover -s ci/rodin -p 'test_*.py' -v
+      - name: Capacity or pinned profile
+        env:
+          PHASE: ${{ inputs.phase }}
+        run: |
+          python3 -B ci/rodin/control_build.py "$PHASE" \
+            --workspace "$RUNNER_TEMP/rodin-control-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --artifacts "$GITHUB_WORKSPACE/rodin-control-artifacts"
+      - name: Upload config review only
+        if: success() && (inputs.phase == 'config' || inputs.phase == 'kexec-config')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rodin-control-config-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            rodin-control-artifacts/config.txt
+            rodin-control-artifacts/receipt.json
+            rodin-control-artifacts/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload selected core and static receipts
+        if: success() && (inputs.phase == 'core' || inputs.phase == 'paired')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rodin-control-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            rodin-control-artifacts/Image
+            rodin-control-artifacts/Module.symvers
+            rodin-control-artifacts/vmlinux.symvers
+            rodin-control-artifacts/config.txt
+            rodin-control-artifacts/kernel.release
+            rodin-control-artifacts/receipt.json
+            rodin-control-artifacts/SHA256SUMS
+            rodin-control-artifacts/vendor-closure.json
+            rodin-control-artifacts/vm-receipt.json
+          if-no-files-found: error
+          retention-days: 7

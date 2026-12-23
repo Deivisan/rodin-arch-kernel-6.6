@@ -1,0 +1,89 @@
+{
+  "abort_floor_gib": 5,
+  "base_pins_sha256": "f66e629988cb00ae706b9dc374dc9024ffb3e79f1f29c5d556ee38f634bc07c5",
+  "config_before_config_gib": 5.5,
+  "config_extra_tool_pins": {
+    "prebuilts/kernel-build-tools/linux-x86/bin/pahole": "c70a0701228ef79fe6624b5ae5ea8a6199c4b0ec271eff51581f483a1594468f",
+    "prebuilts/ndk-r26/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/stdio.h": "44d03e2360694c0f365cc0cbc208ae050ae48cb7ff86b0d654b8cb2a72abf2a3",
+    "prebuilts/ndk-r26/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/31/libc.so": "ec38f4d4af5c7c4d227c3c7e083b3bab2794ca0205b9afaf0f6c39a69fe4cc8d"
+  },
+  "config_preflight_gib": 12,
+  "config_projects": [
+    "kernel-6.6",
+    "prebuilts/clang/host/linux-x86",
+    "prebuilts/kernel-build-tools",
+    "prebuilts/ndk-r26"
+  ],
+  "config_subset_measured_GiB_approx": 6.4,
+  "expected_base_config_sha256": "998cdce31e3765a309f8cbf4bdf435bafbdf1c13ff6f6a6e55283ebc39fe3f8e",
+  "expected_control_config_sha256": "da156f629a3bc0e4d7a24961deac9dd57ad3344bcfcf31ac41135cf095e51fda",
+  "full_before_build_gib": 10,
+  "full_preflight_gib": 24,
+  "input_sha256": {
+    "amu-3821522.patch": "881ab09ef760cd7d8902b9e3483c4e2d396b78cb19c9ca369099fee6140456d7",
+    "amu-base-source.sha256": "abff54f594da8e93e939148d23bc7b1c3d4ad668d293897142c87aa79b1a4704",
+    "base-arch1.config": "998cdce31e3765a309f8cbf4bdf435bafbdf1c13ff6f6a6e55283ebc39fe3f8e",
+    "closure_gate.py": "f1b93c6c6c12f44eb315637e086899cba4896bfcd9280fbdbcff546ab0c909ad",
+    "control.fragment": "1113e0118ef65e4315fea47e1ea46c88b082e9991f5477abbc391b2237a6eeb6",
+    "control_build.py": "3b7d9117db98e321b5327b1dfc192483d082332828afa837c4ae113e938342f7",
+    "kexec-review.fragment": "d2a64b0fb9a47019a2b555566d7bc9b1311cf1f881623e4d88f7a6758ac1b073",
+    "l3-pre-notifier.patch": "1e196a0c1ce7076ca58035fa8ccb5e092d1361f19c25f1a20f451da64ff07f40",
+    "micro-init.c": "8d68c710fc83eedc95983afd1ff86cfaeba1b7740a7eca46117598136382cc06",
+    "micro_qemu.py": "d6009417500c21573f0cd4a6e45553f4625547dc54dac990b1cf4fc6f12f15ef",
+    "psci-cooldown.patch": "de3f30f9ae7696e13decf322be750ca3b8f426fc1eb847c0126857c06b425f9e",
+    "psci-default-on.patch": "51c0132e17f84bd7d88d0df3ef750f1e6578bf2ffc25b462b6507bc3f7c0ec94",
+    "test_control_build.py": "ceb975adfba4c992979fefcfd5eaee61d7299d7c92e2d431d0cb996713b2da3b",
+    "vendor-reference.config": "de51080e6cc868a77d45dfffa683ec448837333991391ed1d830fc0d6dc2ac2d"
+  },
+  "kexec_review_config_sha256": "ce03f8976f90584942854e457b320944cd2aa46e61e2b495796fd49f3b20c699",
+  "local_micro_oracle_fixture": {
+    "cpio_sha256": "eb097856a054435d479ceef62361f99432b2a7b578197d4ecbb310ee39c349ee",
+    "image_sha256": "a0bca382d4b2996db59e9a0b303fac56d136537c30709fd23d4701bbb722ba3e",
+    "init_sha256": "7b67c4f3dd9e037d80ab6cdc634b10dfca5d2482eb4c863d1ffedef3a67a23f2",
+    "scope": "current default-on Image with quota/pressure absent, validates CI harness only",
+    "status": "vm-only-pass"
+  },
+  "local_previous_closure_gate": {
+    "core_imports": 3690,
+    "module_imports": 545,
+    "scope": "prior pair static not new profile",
+    "selected_modules": 65
+  },
+  "patch_order": [
+    "l3-pre-notifier.patch",
+    "psci-cooldown.patch",
+    "psci-default-on.patch",
+    "amu-3821522.patch"
+  ],
+  "previous_default_on_image_sha256": "a0bca382d4b2996db59e9a0b303fac56d136537c30709fd23d4701bbb722ba3e",
+  "prior_public_profile_checks": {
+    "amu": "a8912f1b50aef1c246dd1dbeb0a31eb60ac105f0945cb016a47ce0e58128e9ba",
+    "cfs": "96f2d698b773073eb9442736a762da033bd6f3157a21f899f4c047ed8836ea5b",
+    "pressure": "0b1e9cf645433711ab05b1b9d1fc5cda37fe03df561aa6923499c96feafe72c9"
+  },
+  "schema": "rodin-control-ci-v1",
+  "source_measured_GiB": 9.1,
+  "source_pins_after": {
+    "drivers/cpuidle/governors/menu.c": "1a98f9a72f1262e4bc59870f1f5f094b92fce836eaf9d232c7a62965688276e2",
+    "kernel/panic.c": "ae0abfb64940195daf44d280547a4f400570a1ccd79026c8c36e7666b76edc85"
+  },
+  "source_pins_before": {
+    "drivers/cpuidle/governors/menu.c": "0b85655bfcf31290565fe1726cd5895b078977c580237be1f1edc1dbe9df272b",
+    "kernel/panic.c": "c4029f8ccd4b45bb1d750e8898e170d00c86e37f9c1821958010fbce20bbb206"
+  },
+  "vendor_closure_seeds": [
+    "libarc4",
+    "mrdump",
+    "irq-dbg",
+    "rps_perf",
+    "aee_hangdet",
+    "mtk_core_ctl",
+    "scheduler",
+    "scheduler_ext",
+    "cpuqos_v3",
+    "cpufreq_sugov_ext"
+  ],
+  "vendor_config_base_sha256": "de51080e6cc868a77d45dfffa683ec448837333991391ed1d830fc0d6dc2ac2d",
+  "vendor_install_output_measured_GiB": 3.8,
+  "vendor_target": "mgk_64_k66_customer_modules_install.user"
+}

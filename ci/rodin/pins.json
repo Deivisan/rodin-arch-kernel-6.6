@@ -1,0 +1,48 @@
+{
+  "abort_floor_gib": 5,
+  "actions": {
+    "checkout": "11bd71901bbe5b1630ceea73d27597364c9af683",
+    "upload-artifact": "ea165f8d65b6e75b540449e92b4886f43607fa02"
+  },
+  "arch_gate_source_commit": "1b34c1d86156c58b034604242513350746311a67",
+  "before_build_gib": 10,
+  "core_commit": "68b08e62b557dfe55d524a756c9f2584494a583e",
+  "excluded_projects": {
+    "anykernel": "absent from measured build; core-only; no boot packaging"
+  },
+  "expected_config_sha256": "998cdce31e3765a309f8cbf4bdf435bafbdf1c13ff6f6a6e55283ebc39fe3f8e",
+  "inputs_sha256": {
+    "kernel_gate.py": "953de66759a02721371225537d7c1b8140b9d4b4bbcb76cffdd2e6211da99ea9",
+    "rodin_image_config.py": "2178de13443dd277dd39c4ca645b3f7727543d8b21e9270c4a0c790d87bac28b",
+    "source-lock.xml": "77ee3bb74e290095e8bccdb4bf925eb331fdb6123f28338c6464f39e8902e09e",
+    "vendor-baseline.patch": "e1fbdde94f76f8ee0d4f1c66e380665c6f34d6fc510b26359e463b16aa25b01c"
+  },
+  "local_vendor_commit_reference": "ab8d57ceded7dd3e55ba26a69f061df41552bb58",
+  "manifest_origin": {
+    "commit": "01e8ea44a704c147b54fb801c8315da48b5cd04b",
+    "default_xml_sha256": "27cd1ac5a303aa8ba408a652346bf4efd12db98e54f0846786e1b57709ca6621",
+    "repo": "https://github.com/Eron-Evan/kernel_manifests"
+  },
+  "preflight_gib": 24,
+  "publication_check": {
+    "date_utc": "2026-12-23",
+    "method": "Gitiles/GitHub public commit metadata on exact SHA; no remote clone yet",
+    "projects": 37
+  },
+  "reference_physical_image_sha256": "33ec62635aaefcf04de1a23bfeb69940e300a99b529ba4d79e4d42ae7f1205f0",
+  "schema": "rodin-arch-kernel-ci-v1",
+  "toolchain": "Android clang 18.0.0 r510928, ThinLTO",
+  "vendor_parent": "0f188d1b8534e50ea53a56e8793881e30fd358ea",
+  "workspace_files_sha256": {
+    "kernel-6.6/BUILD.bazel": "983e21d3aecf1c20331de48877a2cb093a7d06bcb9dd81e19bf3067ad4db0e5b",
+    "kernel-6.6/kernel/configs/rodin-arch.config": "11ea2d272f5e24d81d566184060dd75c5b22b97b160eb2c8e0d99ac2231d3b66",
+    "kernel-6.6/lib/bootconfig.c": "5b5ba3fbf57554c2657e57947aac76991c6f6e62aaeb65d9d9d8bfbb65e9ae9d",
+    "kernel_device_modules-6.6/build.config.rodin": "7e1094bc84b03acb93a490b46ce8e0e219318b0eeeba35f4413a71f2a610e1d5",
+    "kernel_device_modules-6.6/drivers/ufs/mi_ufs/core/mi_ufs_bsg.c": "64a8142fd7c851e8392d43bc7befeb7ca0b6a9f1695f61790b03510a769c6270",
+    "kernel_device_modules-6.6/kernel/configs/rodin-arch.config": "11ea2d272f5e24d81d566184060dd75c5b22b97b160eb2c8e0d99ac2231d3b66",
+    "kernel_device_modules-6.6/kernel/configs/rodin.config": "e5f4a877f24172fd732bbec61dcbeef80df5e6255e0d40935cc5750ca441e277",
+    "prebuilts/clang/host/linux-x86/clang-r510928/bin/clang": "dc739fc44bb889146bd47732912cad457200af7de7c2fb5a7509b7a9974d6d67",
+    "prebuilts/clang/host/linux-x86/clang-r510928/bin/lld": "27fdf99341929eab1f615a3172169b8dadd117b76a05b0abfa0a21873d1626a0",
+    "prebuilts/kernel-build-tools/bazel/linux-x86_64/bazel": "d93508529d41136065c7b1e5ff555fbfb9d18fd00e768886f2fc7dfb53b05b43"
+  }
+}

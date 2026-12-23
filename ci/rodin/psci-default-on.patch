@@ -1,0 +1,23 @@
+--- a/drivers/cpuidle/governors/menu.c
++++ b/drivers/cpuidle/governors/menu.c
+@@ -30,10 +30,10 @@
+ 
+ /*
+  * Arch-Rodin experiment: do not spin on a rejected PSCI deep idle entry.
+- * Disabled unless explicitly selected at boot; not a firmware workaround.
++ * This review build defaults on; boot opt-out remains. Not firmware fix.
+  */
+ #define PSCI_REJECT_BACKOFF_NS (10ULL * NSEC_PER_MSEC)
+-static bool psci_reject_backoff __read_mostly;
++static bool psci_reject_backoff __read_mostly = true;
+ 
+ static int __init psci_reject_backoff_setup(char *str)
+ {
+@@ -669,6 +669,7 @@
+  */
+ static int __init init_menu(void)
+ {
++	pr_info("menu: rodin PSCI reject cooldown=%d\n", psci_reject_backoff);
+ 	return cpuidle_register_governor(&menu_governor);
+ }
+ 

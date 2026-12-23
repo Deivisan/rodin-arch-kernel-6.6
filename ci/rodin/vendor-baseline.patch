@@ -1,0 +1,49 @@
+diff --git a/build.config.rodin b/build.config.rodin
+index 9dac334..b1c073d 100644
+--- a/build.config.rodin
++++ b/build.config.rodin
+@@ -1,6 +1,6 @@
+ . ${ROOT_DIR}/${DEVICE_MODULES_DIR}/build.config.mtk_kernel_device_modules
+ . ${ROOT_DIR}/${DEVICE_MODULES_DIR}/build.config.lto_thin
+ 
+-DEFCONFIG_OVERLAYS="rodin.config"
++DEFCONFIG_OVERLAYS="rodin.config rodin-arch.config"
+ 
+ TARGET_BUILD_VARIANT=user
+diff --git a/drivers/ufs/mi_ufs/core/mi_ufs_bsg.c b/drivers/ufs/mi_ufs/core/mi_ufs_bsg.c
+index 16ef547..2f5b44f 100644
+--- a/drivers/ufs/mi_ufs/core/mi_ufs_bsg.c
++++ b/drivers/ufs/mi_ufs/core/mi_ufs_bsg.c
+@@ -256,8 +256,7 @@ int ufs_bsg_probe(struct ufs_hba *hba)
+ 	if (ret)
+ 		goto out;
+ 
+-	q = bsg_setup_queue(bsg_dev, dev_name(bsg_dev), ufs_bsg_request, NULL, 0,
+-			sizeof(struct ufs_rpmb_reply));
++	q = bsg_setup_queue(bsg_dev, dev_name(bsg_dev), ufs_bsg_request, NULL, 0);
+ 	if (IS_ERR(q)) {
+ 		ret = PTR_ERR(q);
+ 		device_del(bsg_dev);
+diff --git a/kernel/configs/rodin.config b/kernel/configs/rodin.config
+index 037dc11..b1b0fe7 100644
+--- a/kernel/configs/rodin.config
++++ b/kernel/configs/rodin.config
+@@ -76,3 +76,18 @@ CONFIG_TOUCHSCREEN_MTK_TOUCH="ft3683g GT9916R"
+ CONFIG_LEDS_TRIGGER_BACKLIGHT_DRM=m
+ 
+ CONFIG_LSM="landlock,lockdown,yama,loadpin,safesetid,selinux,smack,tomoyo,apparmor,bpf,baseband_guard"
++
++# KernelSU-Next + SUSFS (pedido do Deivi)
++CONFIG_KSU=y
++CONFIG_KSU_SUSFS=y
++CONFIG_KSU_SUSFS_SUS_PATH=y
++CONFIG_KSU_SUSFS_SUS_MOUNT=y
++CONFIG_KSU_SUSFS_SUS_KSTAT=y
++CONFIG_KSU_SUSFS_SPOOF_UNAME=y
++CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y
++CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
++CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
++CONFIG_KSU_SUSFS_SUS_MAP=y
++CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y
++CONFIG_KPROBES=y
++CONFIG_LOCALVERSION="-rodin-dev1"
