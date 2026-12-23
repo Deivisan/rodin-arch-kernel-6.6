@@ -53,7 +53,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Upload selected core and static receipts
-        if: success() && (inputs.phase == 'core' || inputs.phase == 'paired')
+        if: success() && inputs.phase == 'core'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rodin-control-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            rodin-control-artifacts/Image
+            rodin-control-artifacts/Module.symvers
+            rodin-control-artifacts/vmlinux.symvers
+            rodin-control-artifacts/config.txt
+            rodin-control-artifacts/kernel.release
+            rodin-control-artifacts/receipt.json
+            rodin-control-artifacts/SHA256SUMS
+            rodin-control-artifacts/vm-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload paired core and exact selected module closure
+        if: success() && inputs.phase == 'paired'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: rodin-control-review-${{ github.run_id }}-${{ github.run_attempt }}
@@ -66,6 +82,8 @@ jobs:
             rodin-control-artifacts/receipt.json
             rodin-control-artifacts/SHA256SUMS
             rodin-control-artifacts/vendor-closure.json
+            rodin-control-artifacts/vendor-modules.tar.gz
+            rodin-control-artifacts/vendor-bundle.json
             rodin-control-artifacts/vm-receipt.json
           if-no-files-found: error
           retention-days: 7

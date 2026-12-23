@@ -197,3 +197,50 @@ pins em cópia isolada, olddefconfig profile pin conferido em novo
 scratch, closure histórica 65, micro-QEMU harness local rc0.
 Nenhuma execução de workflow, clone remoto integral, kernel novo,
 push, ou utilização de telefone nesta rodada.
+
+## Delta proposto: bundle estritamente selecionado do paired
+
+O perfil paired pode exportar `vendor-modules.tar.gz` e
+`vendor-bundle.json` junto ao Image e ao recibo estático **somente depois**
+de `closure_gate.check` resolver a allowlist pinada de seeds e todas as
+dependências transitivas, com release, modversions e providers/CRC únicos.
+Não inclui todos os módulos de vendor/device/core: a closure aprovada é
+o conjunto exato de membros. Se precisar de um fornecedor core que não
+existe nos trees device/vendor, o mesmo fallback validado entra; não é
+uma autorização para adicionar seed arbitrário. O escopo continua o
+perfil controle, não um pacote completo de drivers do Rodin.
+
+Cada .ko escolhido é relido na árvore isolada de build, ELF64 ARM64 REL,
+via descritor do arquivo resolvido sob OUT_DIR, e seu hash deve coincidir
+com o hash da closure. O bundle usa ustar+gzip nível 6, ordem fixa de
+nomes normalizados, mtime/uid/gid zero e mode 0644. É reprodutível com
+os mesmos bytes de módulos e toolchain/compressor; o recibo identifica
+a versão do zlib. Releitura do bundle confere membros, metadados,
+tamanho/hash e gzip EOF/CRC. Sem extração. A archive contém somente
+`modules/<nome>.ko`; a lista completa, tamanho, SHA-256, source label,
+seeds, closure digest, Image/config/Module.symvers/vmlinux.symvers/release,
+source-lock, profile-pins e SHA do checkout CI estão no manifesto externo.
+O oracle vmlinux.symvers e o conjunto de core são pinados antes da
+checagem CRC e os hashes das cópias comparados depois. Nenhum path
+absoluto, árvore de sources, .pem, tar modules_prepare, firmware, signer,
+arquivo privado ou cache é permitido. Os módulos podem conter sua própria
+assinatura PKCS#7 pública, mas o key material privado de build não sai.
+A verificação de marcadores PEM é defesa adicional, não auditoria
+universal de segredos embutidos em ELF arbitrário; confia-se na árvore
+pública pinada e na cadeia do build.
+
+Limites conservadores adicionais: 128 módulos, 256 MiB por módulo,
+512 MiB somados; antes de comprimir, reservar teto de TAR+overhead
+gzip e margem de 5 GiB, checar margem durante e depois do stream.
+Sem duplicar árvores nem copiar o output integral. Se a closure ou o
+disco excederem o limite, parar antes do upload e rever com evidência;
+não reduzir guardas. A lista de artefatos finais é exata por fase.
+Config e core não produzem bundle; paired exige os dois novos arquivos
+e todos os recibos, incluídos no SHA256SUMS. Upload por caminhos fixos,
+somente no êxito, mesmo runner público/manual/retention de sete dias.
+
+Prova deste delta: fixtures offline do exporter, CRC oracle simulado,
+metadados sintéticos e casos negativos. Não executar load/flash, não
+confundir CRC estático com KMI ou aceite físico. Revisar e integrar em
+uma revisão futura; job paired anterior pinado não pode usar esse delta
+retroativamente. O JSON de hashes anterior não contém os bytes dos .ko.

@@ -12,6 +12,7 @@ import sys
 
 import build as base
 import closure_gate
+import bundle_gate
 import micro_qemu
 
 HERE=Path(__file__).resolve().parent
@@ -177,12 +178,19 @@ def config_only(work,output,bp,cp,projects,kexec=False):
     base.need_space(output.parent,cp["abort_floor_gib"],"after config output")
 
 
-def write_receipt(output,receipt):
+def write_receipt(output,receipt,phase="config"):
+    # Exact set, not just a permissive subset check. A successful paired job
+    # must carry every hash-bound module bundle component.
+    base.require(phase in ("config","core","paired"),"artifact phase")
+    expected={"config.txt"} if phase=="config" else set(bundle_gate.CORE_FILES)|{"vm-receipt.json"}
+    if phase=="paired":
+        expected|={"vendor-closure.json",bundle_gate.ARCHIVE,bundle_gate.MANIFEST}
+    files=sorted(output.iterdir())
+    base.require({p.name for p in files}==expected and
+                 all(p.is_file() and not p.is_symlink() and p.stat().st_size>0 for p in files),
+                 "unexpected or missing artifact")
     (output/"receipt.json").write_text(json.dumps(receipt,indent=2,sort_keys=True)+"\n")
     files=sorted(output.iterdir())
-    base.require(all(p.is_file() and not p.is_symlink() and p.name in
-                     {"Image","config.txt","kernel.release","Module.symvers","vmlinux.symvers","receipt.json","vendor-closure.json","vm-receipt.json"}
-                     for p in files),"unexpected artifact")
     (output/"SHA256SUMS").write_text("".join(base.sha(p)+"  "+p.name+"\n" for p in files))
 
 
@@ -237,12 +245,29 @@ tools/bazel --batch --output_user_root="$OUT_DIR" \
     base.require(re.fullmatch(r"6\.6\.143-[A-Za-z0-9_.+\-]+-rodin-arch1",release),"release mismatch")
     subprocess.run([sys.executable,"-B",str(HERE/"rodin_image_config.py"),"--config",str(config),"--image",str(files["Image"]),"--json"],check=True)
     closure=None
+    # Bind the CRC oracle (vmlinux.symvers) and other paired components to
+    # immutable hashes before closure validation; compare again after copy.
+    component_hashes={name:base.sha(file) for name,file in files.items()} if paired else None
     if paired:
         closure=closure_gate.check(src,root/device,root/cp["vendor_target"],files["vmlinux.symvers"],release,cp["vendor_closure_seeds"],out)
+        base.require(base.sha(files["vmlinux.symvers"])==component_hashes["vmlinux.symvers"],
+                     "CRC oracle changed during closure check")
     base.need_space(output.parent,cp["abort_floor_gib"]+0.5,"before selected output")
     output.mkdir(mode=0o700)
     for name,file in files.items(): shutil.copyfile(file,output/name)
-    if closure is not None: (output/"vendor-closure.json").write_text(json.dumps(closure,sort_keys=True,indent=2)+"\n")
+    bundle=None
+    if closure is not None:
+        (output/"vendor-closure.json").write_text(json.dumps(closure,sort_keys=True,indent=2)+"\n")
+        recipe_commit=os.environ.get("GITHUB_SHA","")
+        actual_commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=HERE.parent.parent,text=True,timeout=8).strip()
+        base.require(recipe_commit==actual_commit and base.SHA.fullmatch(actual_commit),"bundle checkout provenance")
+        bundle=bundle_gate.export(output,closure,
+            roots={"core":src,"device":root/device,"vendor":root/cp["vendor_target"]},
+            bound=out,seeds=cp["vendor_closure_seeds"],release=release,
+            source_lock_sha256=base.sha(HERE/"source-lock.xml"),
+            profile_pins_sha256=base.sha(HERE/"control-pins.json"),
+            recipe_commit=recipe_commit,component_hashes=component_hashes,
+            abort_floor_gib=cp["abort_floor_gib"])
     module=base.source_file((root/device if paired else src)/"lib/crypto/libarc4.ko",out,16<<20)
     # No apt install or toolchain downloads. If hosted runner has no qemu,
     # preserve static candidate with explicit blocker for later local VM.
@@ -257,7 +282,10 @@ tools/bazel --batch --output_user_root="$OUT_DIR" \
             "paired_manifest":paired,"vm_status":vm["status"],"source_lock_sha256":base.sha(HERE/"source-lock.xml"),
             "profile_pins_sha256":base.sha(HERE/"control-pins.json"),
             "cache":"Bazel action cache within this single private job; no cross-job upload"}
-    write_receipt(output,report)
+    if paired:
+        base.require(bundle is not None,"paired bundle absent")
+        report["vendor_bundle"]=bundle
+    write_receipt(output,report,phase="paired" if paired else "core")
     base.need_space(output.parent,cp["abort_floor_gib"],"after selected output")
 
 
