@@ -24,6 +24,7 @@
     "patches/0004-kdm-kleaf-mgk_64-module-outs.patch": "e4a77b8aabc8be428b082e0d19119a0a39adac4b8ba926b2258e87e4525fc2c4",
     "patches/kdm-rodin-arch.config.overlay-copy": "dedc6aef85cb4a7447530a0bb50d082de2e07b19280055c4070c4bebf77acdd1",
     "source-lock.xml": "db896d0441720540113d96f3917546ad4ad27f905b7a9ae8e0dbe11c02a9af87",
+    "reference/full-symvers-inputs.list": "ef5f5300b0a7c238ab149173f27aa9629d2c42e1629ebf2e1a86e9bc52ff35b9",
     "reference/config.txt": "56a80ff9461cd50c04a64c2927e84928940b4ba585a9a3394dafa76c2ccfb698"
   },
   "prerelease": {

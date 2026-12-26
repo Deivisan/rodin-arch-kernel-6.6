@@ -126,8 +126,16 @@ Toolchain: Android clang 18.0.0 r510928 (sha256 dc739fc4...), ld.lld
 - Módulos: staging `bazel-bin/kernel_device_modules-6.6/mgk_64_k66_customer_modules_install.user/staging/lib/modules/6.6.166-android15-8-maybe-dirty-rodin-arch1`
   (1012 .ko: 175 kernel/, 719 extra/kernel_device_modules-6.6, 118 extra/vendor),
   empacotado em `modules-6.6.166-full.tar.zst`.
-- `Module.symvers` publicado = união do Module.symvers do kernel e dos
-  módulos externos (primeira ocorrência de cada símbolo).
+- `Module.symvers` publicado é um **catálogo descritivo** de 23.841 nomes.
+  A lista [full-symvers-inputs.list](reference/full-symvers-inputs.list)
+  fixa 2 tabelas core/KDM e 57 de fornecedores MediaTek, inclusive 25 vazias.
+  Usar a primeira ocorrência na ordem pinada; a preferência histórica de
+  MAE antes de AIE preserva o provedor de três nomes AOV. A colação usada
+  para serializar o campo símbolo é GNU sort com `LC_ALL=en_US.UTF-8`
+  (a locale precisa estar instalada). O SHA-256 final deve continuar
+  `339c49c1d77bd2ee1db396cc3ec3b47cbee2436ea6bdf9be3be706a8ec26b27a`.
+  Não usar a união para autorizar carga: variantes do mesmo nome podem
+  ter provedor ou CRC diferentes. Validar ELF/ABI com a coorte real.
 - boot.img: header v4, kernel comprimido com zopfli, ramdisk vazio, AVB
   Algorithm NONE, imagem de 64 MiB. A cmdline de boot inclui
   `rodin.psci_reject_backoff=1` (o cooldown já é default-on no código).
@@ -137,3 +145,16 @@ Toolchain: Android clang 18.0.0 r510928 (sha256 dc739fc4...), ld.lld
 Ver o recibo na descrição do commit da receita / relatório. Igualdade
 binária, ABI e teste físico são coisas separadas; nenhum teste físico foi
 feito.
+
+### Paridade do CI e regressão offline
+
+No [run 51890376263](https://github.com/Deivisan/rodin-arch-kernel-6.6/actions/runs/51890376263)
+config, core e vendor terminaram com rc 0. O gate recusou tanto a Image quanto
+a união. A receita anterior omitia 903 nomes vendor e não usava a ordenação
+da referência; não houve divergência entre as 22.938 linhas comuns. A correção
+de união reproduz o digest publicado nos outputs históricos; **não** prova
+que já passou no runner nem que a Image é reproduzível. A causa da divergência
+da Image exige evidência de seções/objetos; manter o gate de igualdade.
+
+Teste sem downloads ou compilação, a partir da raiz:
+`python3 -B -m unittest discover -s ci/rodin/full166 -p 'test_symvers_full166.py' -v`.

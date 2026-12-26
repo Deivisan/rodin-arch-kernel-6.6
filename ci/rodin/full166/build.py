@@ -232,20 +232,22 @@ def verify(a):
             for ko in kos:
                 f.write(f"{sha(ko)}  {ko.relative_to(staging)}\n")
         rep["inventory"] = str(inv)
-    # union of symvers, same rule as the prerelease: kernel + external modules
-    parts = [b / "mgk_64_k66.user/Module.symvers", b / "mgk_64_k66_modules.user/Module.symvers"]
-    if all(p.exists() for p in parts):
-        seen, rows = set(), []
-        for p in parts:
-            for line in p.read_text().splitlines():
-                key = line.split("\t")[1] if "\t" in line else line
-                if key not in seen:
-                    seen.add(key); rows.append(line)
-        u = Path(a.workspace).resolve().parent / "Module.symvers.union"
-        u.write_text("\n".join(rows) + "\n")
-        rep["Module.symvers.union"] = sha(u)
-        ml = [r for r in rows if "\tmodule_layout\t" in r]
-        rep["module_layout"] = ml[0].split("\t")[0] if ml else None
+    # The prerelease union includes strict provider precedence and 57 vendor
+    # target outputs, not just the two core/KDM tables.
+    from symvers_full166 import input_paths, union
+    import locale
+    lock = "reference/full-symvers-inputs.list"
+    try:
+        paths = input_paths((HERE / lock).read_bytes(), pins()["inputs_sha256"][lock])
+        data, rep["symvers_catalogue"] = union(b.parent, paths)
+        dest = Path(a.workspace).resolve().parent / "Module.symvers.union"
+        dest.write_bytes(data)
+        rep["Module.symvers.union"] = hashlib.sha256(data).hexdigest()
+        layout = [line.split(b"\t", 1)[0].decode("ascii") for line in data.splitlines()
+                  if line.split(b"\t")[1] == b"module_layout"]
+        rep["module_layout"] = layout[0] if len(layout) == 1 else None
+    except (ValueError, OSError, locale.Error, subprocess.SubprocessError) as exc:
+        rep["symvers_error"] = str(exc)
     # Fail-closed gate (issue arch-linux-rodin#530): every identity that
     # the prerelease published must match byte for byte; a missing file
     # or a divergent SHA is a failure, never a pass.
