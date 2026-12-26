@@ -1,0 +1,105 @@
+diff --git a/drivers/cpufreq/mediatek-cpufreq-hw_main.c b/drivers/cpufreq/mediatek-cpufreq-hw_main.c
+index 3515bf9..e6614fc 100644
+--- a/drivers/cpufreq/mediatek-cpufreq-hw_main.c
++++ b/drivers/cpufreq/mediatek-cpufreq-hw_main.c
+@@ -705,6 +705,7 @@ static const struct of_device_id mtk_cpufreq_hw_match[] = {
+ 	{ .compatible = "mediatek,cpufreq-hw", .data = &cpufreq_mtk_offsets },
+ 	{}
+ };
++MODULE_DEVICE_TABLE(of, mtk_cpufreq_hw_match);
+ 
+ static struct platform_driver mtk_cpufreq_hw_driver = {
+ 	.probe = mtk_cpufreq_hw_driver_probe,
+diff --git a/drivers/phy/mediatek/phy-mtk-ufs.c b/drivers/phy/mediatek/phy-mtk-ufs.c
+index 9b58d7c..59c6d4f 100644
+--- a/drivers/phy/mediatek/phy-mtk-ufs.c
++++ b/drivers/phy/mediatek/phy-mtk-ufs.c
+@@ -15,6 +15,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/pm.h>
+ #include <linux/pm_domain.h>
++#include <linux/pm_runtime.h>
+ 
+ #include <ufs-mediatek-sip.h>
+ #include <ufs-mediatek.h>
+@@ -287,6 +288,10 @@ static int ufs_mtk_phy_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return ret;
+ 
++	ret = devm_pm_runtime_set_active_enabled(dev);
++	if (ret)
++		return ret;
++
+ 	generic_phy = devm_phy_create(dev, NULL, &ufs_mtk_phy_ops);
+ 	if (IS_ERR(generic_phy))
+ 		return PTR_ERR(generic_phy);
+diff --git a/drivers/ufs/mi_ufs/Kconfig b/drivers/ufs/mi_ufs/Kconfig
+index 07e92e7..7acad55 100644
+--- a/drivers/ufs/mi_ufs/Kconfig
++++ b/drivers/ufs/mi_ufs/Kconfig
+@@ -3,7 +3,6 @@
+ config SCSI_UFS_XIAOMI
+ 	bool "Xiaomi customized UFS driver based on MTK platform"
+ 	select MI_ERROR_STATE
+-	select SCSI_UFS_XIAOMI_FFU
+ 	depends on DEVICE_MODULES_SCSI_UFS_MEDIATEK
+ 	default y
+ 	help
+diff --git a/drivers/ufs/ufs-mediatek-rpmb.c b/drivers/ufs/ufs-mediatek-rpmb.c
+index fac4040..66425d1 100644
+--- a/drivers/ufs/ufs-mediatek-rpmb.c
++++ b/drivers/ufs/ufs-mediatek-rpmb.c
+@@ -323,32 +323,36 @@ static void ufs_mtk_rpmb_add(void *data, async_cookie_t cookie)
+ 	struct ufs_mtk_host *host;
+ 	struct ufs_hba *hba = (struct ufs_hba *)data;
+ 	struct scsi_device *sdev = NULL;
++	int tries;
+ 
+ 	host = ufshcd_get_variant(hba);
+ 	g_hba = hba;
+ 
+ 	sema_init(&host->rpmb_sem, 0);
+ 
+-	err = wait_for_completion_timeout(&host->luns_added, 10 * HZ);
+-	if (err == 0) {
+-		dev_info(hba->dev, "%s: LUNs not ready before timeout. RPMB init failed", __func__);
+-		goto out;
+-	}
+-
+-	/* add sdev_rpmb */
+-	shost_for_each_device(sdev, hba->host) {
+-		if (sdev->lun == ufshcd_upiu_wlun_to_scsi_wlun(UFS_UPIU_RPMB_WLUN)) { /* rpmb lun */
+-			host->sdev_rpmb = sdev;
+-			/* break out shost_for_each_device should call scsi_device_put(sdev) */
+-			scsi_device_put(sdev);
+-			goto find_exit;
++	/*
++	 * RPMB WLUN is added by ufshcd_scsi_add_wlus() right after
++	 * probe_hba(). Do not wait for host->luns_added here: that
++	 * completion only fires after all user LUNs are added and with
++	 * manual SCSI scan can exceed the old 10 s timeout, dropping RPMB
++	 * registration. Poll the host device list for the RPMB WLUN.
++	 */
++	for (tries = 0; tries < 500 && !host->sdev_rpmb; tries++) {
++		shost_for_each_device(sdev, hba->host) {
++			if (sdev->lun == ufshcd_upiu_wlun_to_scsi_wlun(UFS_UPIU_RPMB_WLUN)) { /* rpmb lun */
++				host->sdev_rpmb = sdev;
++				/* break out shost_for_each_device should call scsi_device_put(sdev) */
++				scsi_device_put(sdev);
++				break;
++			}
+ 		}
++		if (!host->sdev_rpmb)
++			msleep(20);
+ 	}
+-
+-	dev_info(hba->dev, "%s: scsi rpmb device cannot found\n", __func__);
++	if (!host->sdev_rpmb) {
++		dev_info(hba->dev, "%s: scsi rpmb device cannot found\n", __func__);
+ 		goto out;
+-
+-find_exit:
++	}
+ 
+ 	desc_buf = kmalloc(QUERY_DESC_MAX_SIZE, GFP_KERNEL);
+ 	if (!desc_buf)

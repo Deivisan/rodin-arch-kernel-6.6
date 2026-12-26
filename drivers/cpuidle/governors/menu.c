@@ -9,6 +9,8 @@
  */
 
 #include <linux/kernel.h>
+#include <linux/init.h>
+#include <linux/string.h>
 #include <linux/cpuidle.h>
 #include <linux/time.h>
 #include <linux/ktime.h>
@@ -25,6 +27,24 @@
 #define RESOLUTION 1024
 #define DECAY 8
 #define MAX_INTERESTING (50000 * NSEC_PER_USEC)
+
+/*
+ * Arch-Rodin experiment: do not spin on a rejected PSCI deep idle entry.
+ * This review build defaults on; boot opt-out remains. Not firmware fix.
+ */
+#define PSCI_REJECT_BACKOFF_NS (10ULL * NSEC_PER_MSEC)
+static bool psci_reject_backoff __read_mostly = true;
+
+static int __init psci_reject_backoff_setup(char *str)
+{
+	if (kstrtobool(str, &psci_reject_backoff)) {
+		psci_reject_backoff = false;
+		pr_warn("menu: invalid rodin.psci_reject_backoff value\n");
+	}
+
+	return 1;
+}
+__setup("rodin.psci_reject_backoff=", psci_reject_backoff_setup);
 
 /*
  * Concepts and ideas behind the menu governor
@@ -109,6 +129,11 @@ struct menu_device {
 	unsigned int	correction_factor[BUCKETS];
 	unsigned int	intervals[INTERVALS];
 	int		interval_ptr;
+
+	/* Private governor state, never written to the cpuidle ABI. */
+	bool		psci_wfi_backoff;
+	u64		psci_rejected_seen;
+	u64		psci_retry_after_ns;
 };
 
 static inline int which_bucket(u64 duration_ns)
@@ -129,6 +154,74 @@ static inline int which_bucket(u64 duration_ns)
 }
 
 static DEFINE_PER_CPU(struct menu_device, menu_devices);
+
+static u64 menu_psci_deep_rejected(struct cpuidle_driver *drv,
+				  struct cpuidle_device *dev)
+{
+	u64 total = 0;
+	int i;
+
+	for (i = 1; i < drv->state_count; i++)
+		total += READ_ONCE(dev->states_usage[i].rejected);
+	return total;
+}
+
+/* Baseline counters when the governor is enabled or the device registered. */
+static void menu_psci_backoff_init(struct menu_device *data,
+				   struct cpuidle_driver *drv,
+				   struct cpuidle_device *dev)
+{
+	const struct cpuidle_state *wfi = &drv->states[0];
+
+	data->psci_wfi_backoff = IS_ENABLED(CONFIG_ARM_PSCI_CPUIDLE) &&
+		psci_reject_backoff && drv->state_count > 1 &&
+		drv->name && !strcmp(drv->name, "psci_idle") &&
+		!strcmp(wfi->name, "WFI") && wfi->enter &&
+		wfi->flags == CPUIDLE_FLAG_NONE;
+	if (data->psci_wfi_backoff)
+		data->psci_rejected_seen = menu_psci_deep_rejected(drv, dev);
+	data->psci_retry_after_ns = 0;
+}
+
+/*
+ * Called only from normal menu selection, after the previous idle entry
+ * has unwound.  No sleep, timer, direct driver call, or change to disable
+ * masks.  A real rejection remains accounted by the cpuidle core.
+ * The deadline limits retry frequency, not the time spent in WFI:
+ * retry on a later natural wakeup, not a new periodic timer.
+ */
+static bool menu_psci_backoff_wfi(struct menu_device *data,
+				 struct cpuidle_driver *drv,
+				 struct cpuidle_device *dev,
+				 s64 latency_req)
+{
+	u64 total, now;
+
+	if (!data->psci_wfi_backoff)
+		return false;
+
+	total = menu_psci_deep_rejected(drv, dev);
+	if (total == data->psci_rejected_seen && !data->psci_retry_after_ns)
+		return false;
+
+	now = ktime_get_ns();
+	if (total != data->psci_rejected_seen) {
+		data->psci_rejected_seen = total;
+		data->psci_retry_after_ns = now + PSCI_REJECT_BACKOFF_NS;
+	}
+
+	if (now >= data->psci_retry_after_ns) {
+		data->psci_retry_after_ns = 0;
+		return false;
+	}
+
+	/* Respect state-disable policy, callback flags, and current PM QoS. */
+	return !READ_ONCE(dev->states_usage[0].disable) &&
+		drv->states[0].flags == CPUIDLE_FLAG_NONE &&
+		drv->states[0].enter &&
+		drv->states[0].exit_latency_ns <= latency_req;
+}
+
 
 static void menu_update_intervals(struct menu_device *data, unsigned int interval_us)
 {
@@ -311,10 +404,20 @@ static int menu_select(struct cpuidle_driver *drv, struct cpuidle_device *dev,
 		data->bucket = which_bucket(KTIME_MAX);
 	}
 
-	if (unlikely(drv->state_count <= 1 || latency_req == 0) ||
-	    ((data->next_timer_ns < drv->states[1].target_residency_ns ||
-	      latency_req < drv->states[1].exit_latency_ns) &&
-	     !dev->states_usage[0].disable)) {
+	/*
+	 * Update the usual timing predictor above even for fallback WFI.
+	 * Keep a running tick; if already stopped, the normal idle loop
+	 * preserves NO_HZ and a real wakeup permits another selection.
+	 */
+	if (menu_psci_backoff_wfi(data, drv, dev, latency_req)) {
+		*stop_tick = false;
+		return 0;
+	}
+
+	if (!dev->states_usage[0].disable &&
+	    (latency_req == 0 ||
+	     data->next_timer_ns < drv->states[1].target_residency_ns ||
+	     latency_req < drv->states[1].exit_latency_ns)) {
 		/*
 		 * In this case state[0] will be used no matter what, so return
 		 * it right away and keep the tick running if state[0] is a
@@ -541,6 +644,7 @@ static int menu_enable_device(struct cpuidle_driver *drv,
 	int i;
 
 	memset(data, 0, sizeof(struct menu_device));
+	menu_psci_backoff_init(data, drv, dev);
 
 	/*
 	 * if the correction factor is 0 (eg first time init or cpu hotplug
@@ -565,6 +669,7 @@ static struct cpuidle_governor menu_governor = {
  */
 static int __init init_menu(void)
 {
+	pr_info("menu: rodin PSCI reject cooldown=%d\n", psci_reject_backoff);
 	return cpuidle_register_governor(&menu_governor);
 }
 

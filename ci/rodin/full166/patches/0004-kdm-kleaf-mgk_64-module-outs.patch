@@ -1,0 +1,69 @@
+diff --git a/kernel/kleaf/mgk_64.bzl b/kernel/kleaf/mgk_64.bzl
+index b3e9c7f..0c5bccf 100644
+--- a/kernel/kleaf/mgk_64.bzl
++++ b/kernel/kleaf/mgk_64.bzl
+@@ -118,6 +118,64 @@ mgk_64_kleaf_user_modules = [
+ 
+ 
+ mgk_64_module_outs = [
++    "drivers/power/supply/mt6363-battery-readonly.ko",
++    "drivers/gpu/drm/vkms/vkms.ko",
++    # GBED-51: consolidated dev/container modules
++    "lib/raid6/raid6_pq.ko",
++    "net/netfilter/nft_nat.ko",
++    "net/netfilter/nft_chain_nat.ko",
++    "net/ipv6/netfilter/nft_reject_ipv6.ko",
++    "net/netfilter/nft_redir.ko",
++    "drivers/net/ipvlan/ipvlan.ko",
++    "crypto/xxhash_generic.ko",
++    "drivers/net/vxlan/vxlan.ko",
++    "net/netfilter/nft_reject_inet.ko",
++    "net/netfilter/nft_ct.ko",
++    "fs/btrfs/btrfs.ko",
++    "net/netfilter/nf_tables.ko",
++    "arch/arm64/lib/xor-neon-arm64.ko",
++    "drivers/net/macvlan.ko",
++    "net/netfilter/xt_addrtype.ko",
++    "net/netfilter/nft_masq.ko",
++    "net/bridge/br_netfilter.ko",
++    "fs/autofs/autofs4.ko",
++    "net/netfilter/nft_reject.ko",
++    "fs/squashfs/squashfs.ko",
++    "net/ipv4/netfilter/nft_reject_ipv4.ko",
++    "crypto/xor.ko",
++    "net/netfilter/nft_compat.ko",
++    # GBED-51: Bluetooth extras (bnep, hci_vhci)
++    "net/bluetooth/bnep/bnep.ko",
++    "drivers/bluetooth/hci_vhci.ko",
++    # GBED-51: desktop parity modules
++    "crypto/algif_hash.ko",
++    "crypto/algif_skcipher.ko",
++    "drivers/input/joydev.ko",
++    "drivers/usb/serial/cp210x.ko",
++    "drivers/usb/serial/ch341.ko",
++    "fs/ntfs3/ntfs3.ko",
++    "fs/smb/client/cifs.ko",
++    "fs/nfs/nfs.ko",
++    "fs/lockd/lockd.ko",
++    "net/sunrpc/sunrpc.ko",
++    "fs/nfs_common/grace.ko",
++    "fs/isofs/isofs.ko",
++    "net/netfilter/nft_log.ko",
++    "net/netfilter/nft_limit.ko",
++    "net/netfilter/nft_fib.ko",
++    "net/ipv4/netfilter/nft_fib_ipv4.ko",
++    "net/ipv6/netfilter/nft_fib_ipv6.ko",
++    # GBED-51: deps of NFS/CIFS/crypto user API
++    "fs/nfs/nfsv2.ko",
++    "fs/nfs/nfsv3.ko",
++    "fs/smb/common/cifs_arc4.ko",
++    "fs/smb/common/cifs_md4.ko",
++    "fs/netfs/netfs.ko",
++    "crypto/af_alg.ko",
++    "net/sunrpc/auth_gss/auth_rpcgss.ko",
++    "net/sunrpc/auth_gss/rpcsec_gss_krb5.ko",
++    "net/dns_resolver/dns_resolver.ko",
++    "fs/nls/nls_ucs2_utils.ko",
+ ]
+ 
+ mgk_64_common_modules = mgk_module_outs + mgk_64_module_outs

@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/power/supply/mediatek,mt6363-battery-readonly.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: MediaTek MT6363 AUXADC read-only battery observer
+
+maintainers:
+  - Deivinho (Muse) <deivinho@muse.ai>
+
+description: |
+  Read-only power_supply observer fed by MT6363 AUXADC IIO channels.
+  BATADC provides battery voltage. Temperature is only exposed when
+  mediatek,ntc-ratio-table carries a measured board NTC curve mapping
+  BAT_TEMP/VTREF ratio to temperature; without it TEMP is absent.
+  The driver performs no I2C or SPMI writes.
+
+properties:
+  compatible:
+    const: mediatek,mt6363-battery-readonly
+
+  io-channels:
+    maxItems: 3
+
+  io-channel-names:
+    items:
+      - const: batadc
+      - const: bat-temp
+      - const: vtref
+
+  mediatek,ntc-ratio-table:
+    description: |
+      Pairs of <temperature in deci-degrees Celsius, BAT_TEMP/VTREF
+      ratio in permille>, measured on the target board. At least two
+      pairs. Ratios must be in the range 1..1000.
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    minItems: 4
+
+required:
+  - compatible
+  - io-channels
+  - io-channel-names
+
+additionalProperties: false
+
+examples:
+  - |
+    battery {
+        compatible = "mediatek,mt6363-battery-readonly";
+        io-channels = <&pmic_adc 0>, <&pmic_adc 3>, <&pmic_adc 17>;
+        io-channel-names = "batadc", "bat-temp", "vtref";
+    };

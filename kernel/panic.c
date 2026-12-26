@@ -199,7 +199,8 @@ void nmi_panic(struct pt_regs *regs, const char *msg)
 
 	if (old_cpu == PANIC_CPU_INVALID)
 		panic("%s", msg);
-	else if (old_cpu != cpu)
+
+	if (old_cpu != cpu)
 		nmi_panic_self_stop(regs);
 }
 EXPORT_SYMBOL(nmi_panic);
@@ -361,14 +362,20 @@ void panic(const char *fmt, ...)
 	panic_other_cpus_shutdown(_crash_kexec_post_notifiers);
 
 	/*
+	 * Rodin review candidate: a fatal vendor panic notifier may reset
+	 * the SoC before returning. Save the panic snapshot before that
+	 * chain. Keep the vendor handling and reset path intact.
+	 * Do not issue a second dump after the notifier chain.
+	 */
+	kmsg_dump(KMSG_DUMP_PANIC);
+
+	/*
 	 * Run any panic handlers, including those that might need to
 	 * add information to the kmsg dump output.
 	 */
 	atomic_notifier_call_chain(&panic_notifier_list, 0, buf);
 
 	panic_print_sys_info(false);
-
-	kmsg_dump(KMSG_DUMP_PANIC);
 
 	/*
 	 * If you doubt kdump always works fine in any situation,
