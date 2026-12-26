@@ -1,0 +1,70 @@
+name: Rodin 6.6.166 CFS-off experiment (NOT TESTED)
+# No push trigger, no releases, no phone, no publishing to the full166 gate.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rodin-full166-cfs-off-experiment
+  cancel-in-progress: false
+jobs:
+  experiment:
+    if: github.repository == 'Deivisan/rodin-arch-kernel-6.6' && github.ref == 'refs/heads/experiment/full166-cfs-off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Free runner disk space
+        run: |
+          df -h / "$RUNNER_TEMP"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift || true
+          df -h / "$RUNNER_TEMP"
+      - name: Install identical build dependencies (plus artifact compression)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison cpio flex libelf-dev libssl-dev locales lz4 pahole rsync tar xz-utils zlib1g-dev zstd
+          sudo locale-gen en_US.UTF-8
+      - name: Checkout isolated experiment branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Validate recipe tests
+        run: |
+          python3 -B -m unittest discover -s ci/rodin/full166 -p 'test_*.py'
+          python3 -B -m unittest discover -s ci/rodin/full166-cfs-off -p 'test_*.py'
+      - name: Fresh core and vendor experiment, static self-consistency
+        run: |
+          python3 -B ci/rodin/full166-cfs-off/experiment.py \
+            --workspace "$RUNNER_TEMP/rodin-full166-cfs-off/src" --jobs 4
+      - name: Collect build-only diagnostic fingerprints
+        if: always()
+        continue-on-error: true
+        run: |
+          set -eu
+          R="$GITHUB_WORKSPACE/ci/rodin/full166"
+          P="$RUNNER_TEMP/rodin-full166-cfs-off"
+          test -d "$P" || exit 0
+          tmp="$(mktemp "$P/.diagnostic.XXXXXX")"
+          trap 'rm -f "$tmp"' EXIT
+          python3 -B "$R/diagnostic_receipt.py" --workspace "$P/src" >"$tmp"
+          mv "$tmp" "$P/fingerprints-diagnostic.json"
+      - name: Upload experimental receipts (NOT TESTED)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rodin-full166-cfs-off-receipts-${{ github.run_id }}-${{ github.run_attempt }}-NOT-TESTED
+          path: |
+            ${{ runner.temp }}/rodin-full166-cfs-off/logs/
+            ${{ runner.temp }}/rodin-full166-cfs-off/experiment-receipt.json
+            ${{ runner.temp }}/rodin-full166-cfs-off/fingerprints-diagnostic.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload checked experimental products (NOT FLASHABLE)
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rodin-full166-cfs-off-products-${{ github.run_id }}-${{ github.run_attempt }}-NOT-FLASHABLE
+          path: ${{ runner.temp }}/rodin-full166-cfs-off/products/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
