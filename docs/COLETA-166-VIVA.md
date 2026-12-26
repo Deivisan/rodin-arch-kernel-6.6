@@ -8,6 +8,79 @@
 > Este arquivo vive no repo do kernel 6.6: após cada atualização, commitar e dar push nesse repo (o agente coletor tem esse acesso). Commit atômico em pt-BR minúsculas, ex.: `docs(coleta): atualiza coleta viva .166`.
 
 ## Cabeçalho da última coleta
+- Data/hora: 2026-12-26 19:26:29–19:29:44 BRT, leitura SSH; instantâneos de subsistemas 19:27:03 e 19:29:02; logs 19:27:55 e 19:29:14.
+- Kernel: `Linux rodin-arch 6.6.166-android15-8-maybe-dirty-rodin-arch1` (aarch64; uname -a confirma #1 SMP PREEMPT). Slot `_a` confirmado no bootconfig; boot_id prefixo `4f44539a` igual à coleta 18:01; uptime 13067.42 → 13186.95 s.
+- Coletado por: DeiVão, SSH root, exclusivamente leitura nesta coleta. Sem flash, reboot, troca de slot, escrita bruta em UFS/partição, fastboot/recovery, playback, carga rápida, modprobe ou mudança de serviço.
+- Bateria: 34% / 3.805 V / 39.8 °C / 129 ciclos → 34% / 3.803 V / 39.7 °C / 129 ciclos; campo health não coletado (ausente). Usb status Discharging. Outros agentes/sistema vivo podem executar ações fora desta coleta; não atribuir mudanças a ela.
+- Gesto físico: dono confirmou os 10 toques na janela sinalizada (sem simulação).
+
+## Subsistemas — estado atual
+| Subsistema | Estado (funciona/parcial/falha) | Evidência (antes → depois) | Horário |
+|---|---|---|---|
+| Boot / systemd | funciona | `uname -r` .166; slot `_a`, boot `4f44539a` idem; uptime 13067,42 → 13186,95 s; `systemctl is-system-running`: running → running; failed units 0 → 0; `rodin-umbriel-autologin` active → active. | 19:27:03 → 19:29:02 BRT |
+| Touch / Goodix | falha física confirmada | IRQ 36 `xiaomi_tpgoodix_ts`, repouso 226780 → 226810 em 60,069 s (+30, 0,499/s), 0 eventos; 10 toques humanos confirmados: 226829 → 226849 em 40,061 s (+20, 0,499/s), 0 eventos evdev, 0 down/up. `/dev/input/event2` identidade `goodix_ts`, leitura O_RDONLY, sem grab, sem erro. Log `HDRDBG zero-header backoff: irq off 2000 ms (streak 4873)`. | repouso 19:26:29–19:27:29; toques 19:28:08–19:28:48 BRT |
+| Display / DSI / VKMS | funciona (estado consultado) | DSI-1 connected/enabled → igual, `modes` 1220x2712 (3 entradas); LED `lcd-backlight/brightness` 1638/16383 (10,0%) → igual; `vkms` presente → presente, card1-Virtual-1 connected/enabled; resolução do output virtual anunciada 1024x768 e modos adicionais, modo efetivo não coletado. Brilho óptico não medido. | 19:27:03 → 19:29:02 BRT |
+| Wi-Fi | funciona (link/DHCP) | `wlan0` operstate up/carrier 1 → up/1; `iw dev wlan0 link` associado yes → yes, sinal -48 → -54 dBm; 1 IPv4 e 2 IPv6 → iguais (endereços omitidos), rota default via wlan0 proto dhcp → igual, dhcpcd/wpa_supplicant ativos. Internet/latência não coletadas nesta rodada. | 19:27:03 → 19:29:02 BRT |
+| Bluetooth | parcial | `bluetoothctl show`: Powered yes → yes; paired devices 0 → 0, connected devices 0 → 0; rfkill soft/hard unblocked → igual. Nenhum pareamento ou tráfego iniciado. | 19:27:03 → 19:29:02 BRT |
+| USB | funciona (link) | `usb0` up/carrier 1/MTU 1500 → igual; ECM function 1 → 1; UDC configured / current_speed high-speed → igual (480 Mbps nominal do link USB 2.0, throughput não medido). | 19:27:03 → 19:29:02 BRT |
+| UFS / armazenamento | funciona nesta amostra | `findmnt -n -o SOURCE,FSTYPE,OPTIONS /`: /dev/sdc94 ext4 rw,noatime,errors=remount-ro → igual; `df -P /`: 95536548 KiB total, usado 9280984 → 9280988 KiB, 11% → 11%. Nenhuma escrita iniciada pela coleta; variação normal do sistema vivo não é atribuída ao coletor; não prova ausência de escrita de terceiros. 0 correspondências UFS/EXT4/I/O error nos trechos consultados, cobertura parcial. | 19:27:03 → 19:29:02 BRT |
+| Bateria / charger | parcial | `bms`: 34% / 3.805 V / 39.8 °C / 129 ciclos → 34% / 3.803 V / 39.7 °C / 129 ciclos, corrente bruta 94000 → 98000 µA; `mt6363-battery-ro/voltage_now` 3790000 → 3788000 µV; usb online=1/status Discharging → igual; health não coletado; charger master/slave online=1 → igual, sem acionar carga. Erros recorrentes abaixo. | 19:27:03 → 19:29:02 BRT |
+| Térmica | funciona (leitura) | 53 zonas → 53; `soc_max/temp` 50,399 → 50,511 °C; `bms/temp` 39,8 → 39,7 °C; apu-a0/gpu0–2 sentinelas < -100000 m°C → iguais (não interpretar como temperatura física). | 19:27:03 → 19:29:02 BRT |
+| GPU | presente; frequência lida | `/dev/mali0` presente → presente; `13000000.mali/cur_freq` 26000000 → 26000000 Hz (26 MHz reportado), min_freq 260 MHz, max_freq 1300 MHz, governor dummy → iguais. Não inferir clocks físicos/FPS ou aceleração atual só pelo nó. | 19:27:03 → 19:29:02 BRT |
+| Sensores / SCP / IIO | parcial | SCP com driver `scp` bound → bound; hf_manager presente → presente; 4 IIO ADCs → 4 (MT6368, MT6375 AUXADC, MT6363, MT6375 ADC), atributos accel/gyro 0/0 → 0/0. Nenhuma ativação de sensor, evento/accuracy não coletados. | 19:27:03 → 19:29:02 BRT |
+| Áudio | parcial | `pactl list short sinks` RC0 → RC0, único `auto_null` SUSPENDED, PipeWire, 2 canais 48 kHz → igual; placa ALSA mt6899-mt6368 presente → igual. Sink hardware ausente; sem playback, nenhum DL0/FS19xx. | 19:27:03 → 19:29:02 BRT |
+| Modem | falha/off | 51 nós ccci → 51; 21 ccmni operstate down → 21 down. Log recorrente exato: `port ccci_0_200 read data fail when md_state = 0`. Sem ativação/modem reset. | 19:27:03 → 19:29:02 BRT |
+| Câmera | não testada; nó de captura ausente | video0 `mtk-mml-m2m:m2m` → igual; media nodes 0 → 0; MML não é câmera; nenhum erro categorizado no trecho disponível, captura/erro de captura não coletados. | 19:27:03 → 19:29:02 BRT |
+| Fingerprint | ausente sem driver | 2 platform devices fingerprint sem driver → 2 sem driver, nós /dev por padrões fingerprint/goodix_fp/fp_device 0 → 0; sem leitura biométrica; erro específico não coletado. | 19:27:03 → 19:29:02 BRT |
+| NFC | parcial; nova presença | `/dev/nq-nci` presente → presente (18:01 não registrado), às 19:29:44 `stat` 1f7:0 modo 660 (major decimal 503), nome I2C nq-nci, driver qcom,nq-nci bound. Sem abrir nó, RF ou leitura de tag; erro específico não coletado. | 19:27:03 → 19:29:02 BRT |
+| pstore | presente; histórico antigo | `/sys/fs/pstore/console-ramoops-0` 209130 B → 209130 B, conteúdo lido sem apagar. Excertos abaixo; origem .143, não panic atual do .166. | 19:27:55 → 19:29:14 BRT |
+| Dmesg / journal | parcial (janela rotativa) | Classes recorrentes; nenhuma nova classe detectada no filtro, não equivale a ausência de erro fora dele. Cobertura e contagens por categoria abaixo. | 19:27:55 → 19:29:14 BRT |
+
+## Recibos de touch (linhas reais)
+- 19:26:29 BRT: `36: 226780 0 0 0 0 0 0 0 mtk-eint 9 Edge xiaomi_tpgoodix_ts`.
+- 19:27:29 BRT: `36: 226810 0 0 0 0 0 0 0 mtk-eint 9 Edge xiaomi_tpgoodix_ts`; 60,069 s, zero eventos de goodix_ts.
+- 19:28:08 BRT: `36: 226829 0 0 0 0 0 0 0 mtk-eint 9 Edge xiaomi_tpgoodix_ts`; sinal verde, dono confirma 10 toques.
+- 19:28:48 BRT: `36: 226849 0 0 0 0 0 0 0 mtk-eint 9 Edge xiaomi_tpgoodix_ts`; 40,061 s, zero eventos, zero ABS_MT_TRACKING_ID down/up, sem erro de leitura.
+- Taxas 0,499/s → 0,499/s, sem resposta correlacionada aos gestos; a proteção backoff continua ativa, não concluir causa-raiz apenas do contador. Nenhuma intervenção no driver.
+
+## Logs novos desde 18:01 BRT — cobertura e comparação
+- Recibos `dmesg` e `journalctl -k -b --since "2026-12-26 18:01:00"` somente leitura, filtros por categorias e excertos sem identificadores. Anel dmesg primeiro timestamp 12085,925 → 12168,429 s; último 13120,176 → 13199,121 s; 31262 → 31290 linhas. O recorte desde 18:01 é incompleto: journal retido começa em 10305,148 s em ambos (o início pedido foi rotacionado); último timestamp 13122,532 → 13201,108 s, 84726 → 87175 linhas. Contagens abaixo representam a **janela retida**, não um total completo desde 18:01. Sem novo panic/Oops/bloqueio UFS/EXT4/I/O error nem erro específico câmera/fingerprint/NFC/ASoC nos filtros da janela; não confundir com PASS físico.
+| Categoria | Journal 19:27:55 → 19:29:14 | Último monotônico (s) e excerto |
+|---|---:|---|
+| et7480 | 918 → 943 | 13199.332: `can't find et7480 charger` |
+| batt_psy | 1568 → 1616 | 13198.564: `failed to get battery psy` |
+| ccci_md0 | 2751 → 2828 | 13200.996: `port ccci_0_200 read data fail when md_state = 0` |
+| goodix_backoff | 1397 → 1436 | 13199.908: `HDRDBG zero-header backoff: irq off 2000 ms (streak 4873)` |
+| primary_charger | 46 → 48 | 13196.261: `can't find primary charger` |
+| reg_base | 828 → 852 | 13198.424: `reg_base error [HEX OMITIDO]` |
+| fg_checksum | 91 → 94 | 13190.128: `failed to checksum` |
+| fg_mixdata | 91 → 94 | 13190.128: `failed to get FG_MAC_CMD_MIXDATA1` |
+| vbus_fail | 3 → 6 | 13186.960: `get vbus failed: -1` |
+| ibus_fail | 1 → 2 | 13186.960: `get ibus failed: -95` |
+
+## Pstore — conteúdo relevante preservado
+- Origem: `/sys/fs/pstore/console-ramoops-0`, 209130 B nas duas leituras. SHA256 observado 19:29:44: `43482c59bddec79066db65e308365134c99e4af18f683f017b0e812fcec6a821`. Não foi apagado, truncado ou regravado.
+- Excertos selecionados, sem publicar o log bruto:
+  - `Linux version 6.6.143-android15-8-g5e5160e62998-dirty-4k`
+  - `Kernel panic - not syncing: Attempted to kill init! exitcode=0x00007f00`
+  - `Call trace:` (presente; endereços/detalhes não publicados).
+- Trata-se do registro histórico do kernel .143, **não** confirmação de panic do boot .166 atual.
+
+## Hashes / lacunas
+- Hash de init_boot/boot, dtbo, vbmeta e leitura bruta de partição: **não coletado** (fora do pedido). Build-ID e ABI de módulos não revalidados.
+- Gesto com dez toques medido, porém nenhum evento; sem simulação. Gesto fora da janela não medido.
+- Sem teste de carga, playback, pareamento BT, SIM, NFC RF, câmera, fingerprint, sensorhub ativo, throughput USB, internet ou persistência pós-reboot. Dados ausentes = não coletado; nenhuma issue fechada nem aumento de placar de HW por esta coleta.
+- Logs do início das 18:01 não disponíveis por rotação; excertos de pstore registram somente o conteúdo relevante, origem mantida intacta. Estado da bateria não certifica proteções/fast-charge.
+
+## Histórico de coletas
+<!-- Mais recente no topo. Formato: data/hora — o que mudou desde a coleta anterior -->
+- 2026-12-26 19:26–19:29 BRT — DeiVão, somente leitura .166, mesmo boot A 4f44539a. Bateria 34%/3,805→3,803 V/39,8→39,7 °C/129 ciclos; 0 failed; DSI/VKMS e brilho 10% estáveis, WLAN associado com DHCP, BT ligado e 0 pareados, ECM high-speed, ext4 RW 11%, 53 zonas, soc_max 50,399→50,511 °C, Mali 26 MHz reportados, SCP bound/4 IIO ADCs, auto_null único, modem md_state=0, touch IRQ 0,499/s nos dois intervalos e 0 evdev apesar de 10 toques humanos confirmados. NFC nq-nci agora presente e driver I2C vinculado; sem afirmar NFC funcional. Pstore .143 histórico preservado; cobertura de log parcial por rotação. Nenhuma intervenção de HW.
+- 2026-12-26 18:01–18:03 BRT — coleta viva .166 (primeira entrada desta série no arquivo; template ainda vazio). Boot A `_a`, kernel 6.6.166-…-rodin-arch1, uptime 2h11, systemd `running`/0 failed, 217 módulos. Medido: DSI-1 1220x2712 + brilho 1638/16383 (10 %); umbriel 1.1.0 + noctalia v5.8.0; wlan0/usb0/tailscale0 UP (IPs omitidos); root ext4 `/dev/sdc94` 11 % usado; bateria 35 %/3,81 V/40,4 °C/129 ciclos; 53 zonas térmicas (soc_max 52,96 °C, CPU 50–53 °C, gpu -274000); cpuidle: só WFI (8.033.386) e **todos os estados profundos com 0 usos**; touch goodix: IRQ 0,50/s, 0 eventos em 8 s, backoff zero-header streak 2272 (495 linhas), 01a ativo/01b aberta; PipeWire 1.6.12 só `auto_null` (alsa_card presente, RTKit ausente); modem `md_state=0` (ccmni down); câmera/fingerprint/NFC sem nó funcional; dmesg/journal rotacionados pelo flood wlan+XMCHG+HDRDBG+ccci; pstore e hashes de partição inacessíveis como rodin. Lacunas e proveniência registradas acima.
+
+<details>
+<summary>Detalhes da coleta anterior (18:01–18:03 BRT; arquivo histórico, não estado atual)</summary>
+
+## Cabeçalho da última coleta
 - Data/hora: 2026-12-26 18:01–18:03 BRT (coleta incremental, somente leitura; comandos resumidos nesta entrada)
 - Kernel (`uname -a`): `Linux rodin-arch 6.6.166-android15-8-maybe-dirty-rodin-arch1 #1 SMP PREEMPT Thu Jan 1 00:00:00 UTC 1970 aarch64 GNU/Linux`
 - Slot atual: `_a` (`/proc/bootconfig`: `androidboot.slot_suffix = "_a"`, `dtbo_idx = "0"`, `verifiedbootstate = "orange"`, `device_state = "unlocked"`, `veritymode = "enforcing"`)
@@ -69,6 +142,4 @@
   - Commit/push no repo do kernel 6.6 (regra do topo): **não feito** — esta rodada só podia escrever este arquivo como `rodin`; repo do kernel fica fora do alcance sem root/coordenhação. Fica para o dono/DeiVão commitar (`docs(coleta): atualiza coleta viva .166`).
   - Comparação RTC (`rtc0/since_epoch`=1798318937) × relógio do sistema: não registrada explicitamente.
 
-## Histórico de coletas
-<!-- Mais recente no topo. Formato: data/hora — o que mudou desde a coleta anterior -->
-- 2026-12-26 18:01–18:03 BRT — coleta viva .166 (primeira entrada desta série no arquivo; template ainda vazio). Boot A `_a`, kernel 6.6.166-…-rodin-arch1, uptime 2h11, systemd `running`/0 failed, 217 módulos. Medido: DSI-1 1220x2712 + brilho 1638/16383 (10 %); umbriel 1.1.0 + noctalia v5.8.0; wlan0/usb0/tailscale0 UP (IPs omitidos); root ext4 `/dev/sdc94` 11 % usado; bateria 35 %/3,81 V/40,4 °C/129 ciclos; 53 zonas térmicas (soc_max 52,96 °C, CPU 50–53 °C, gpu -274000); cpuidle: só WFI (8.033.386) e **todos os estados profundos com 0 usos**; touch goodix: IRQ 0,50/s, 0 eventos em 8 s, backoff zero-header streak 2272 (495 linhas), 01a ativo/01b aberta; PipeWire 1.6.12 só `auto_null` (alsa_card presente, RTKit ausente); modem `md_state=0` (ccmni down); câmera/fingerprint/NFC sem nó funcional; dmesg/journal rotacionados pelo flood wlan+XMCHG+HDRDBG+ccci; pstore e hashes de partição inacessíveis como rodin. Lacunas e proveniência registradas acima.
+</details>
