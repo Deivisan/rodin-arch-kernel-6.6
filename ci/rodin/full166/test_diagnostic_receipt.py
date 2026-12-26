@@ -108,6 +108,30 @@ class DiagnosticReceipt(unittest.TestCase):
         self.assertEqual(got["module_signature_markers"]["status"], "UNAVAILABLE")
         self.assertNotIn("gate_pass", got)
 
+    def test_runtime_metadata_is_independent_of_gate(self):
+        with patch.object(dr.host_runtime, "collect", return_value={"schema": "rodin-full166-host-runtime/v1", "status": "PARTIAL"}) as mocked:
+            got = dr.collect(self.ws, {})
+        mocked.assert_called_once_with()
+        self.assertEqual(got["host_runtime"]["status"], "PARTIAL")
+        self.assertEqual(got["schema"], "rodin-full166-diagnostic-artifact/v1")
+        self.assertNotIn("gate_pass", got)
+
+    def test_layout_metadata_is_independent_of_gate(self):
+        with patch("layout_fingerprint.collect", return_value={"schema": "rodin-full166-layout/v1", "status": "COLLECTED"}) as mocked:
+            got = dr.collect(self.ws, {})
+        mocked.assert_called_once_with(self.ws)
+        self.assertEqual(got["layout_fingerprints"]["status"], "COLLECTED")
+        self.assertIn("host_runtime", got)
+        self.assertNotIn("gate_pass", got)
+
+    def test_layout_failure_is_partial_and_redacted(self):
+        with patch("layout_fingerprint.collect", side_effect=ValueError("/private/layout-input")):
+            got = dr.collect(self.ws, {})
+        self.assertEqual(got["layout_fingerprints"]["status"], "PARTIAL")
+        self.assertEqual(got["layout_fingerprints"]["invalid"], ["collector"])
+        self.assertNotIn("/private/layout-input", json.dumps(got))
+        self.assertNotIn("gate_pass", got)
+
     def test_short_module_and_cap(self):
         self.add("kernel/tiny.ko", b"x")
         got = dr.module_summary(self.ws)

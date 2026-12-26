@@ -9,6 +9,7 @@ import re
 import stat
 
 import fingerprint as fp
+import host_runtime_fingerprint as host_runtime
 
 HERE = Path(__file__).resolve().parent
 MAGIC = b"~Module signature appended~\n"
@@ -99,6 +100,18 @@ def module_summary(ws):
             "scope": "trailer-magic presence only; not signature validation"}
 
 
+def layout_summary(ws):
+    # Keep the legacy receipt useful if optional layout collection cannot run.
+    # Never emit exception text, paths or arbitrary output in a partial report.
+    try:
+        import layout_fingerprint as layout
+        return layout.collect(ws)
+    except (ImportError, OSError, ValueError, KeyError, TypeError, RuntimeError):
+        return {"schema": "rodin-full166-layout/v1", "status": "PARTIAL",
+                "core_status": "PARTIAL", "missing": [], "invalid": ["collector"],
+                "scope": "diagnostic only; no admission or hardware test"}
+
+
 def collect(ws, env):
     diag = fp.collect(ws)
     ref_file = "reference/fingerprints-v1.json"
@@ -113,6 +126,8 @@ def collect(ws, env):
     return {"schema": "rodin-full166-diagnostic-artifact/v1",
             "scope": "forensics only; not the verify gate; no physical test",
             "runner": runner_metadata(env), "fingerprints": diag,
+            "host_runtime": host_runtime.collect(),
+            "layout_fingerprints": layout_summary(ws),
             "module_signature_markers": module_summary(ws)}
 
 

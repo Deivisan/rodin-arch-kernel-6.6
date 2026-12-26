@@ -203,8 +203,10 @@ candidato à [referência histórica](reference/fingerprints-v1.json):
    `.BTF`, metadados/debug e nota distinguem classes de mudança. Na bancada,
    só os 175 KOs core têm `.BTF` (40 divergentes); os outros 207 divergentes
    são KDM/vendor sem essa seção. Não atribuir tudo à serialização do BTF.
-   A receita usa ThinLTO + CFI e o script do pahole pinado especifica
-   `-j1`; medir as seções antes de mudar jobs ou flags.
+   A receita usa ThinLTO + CFI. O script pahole pinado contém
+   `-j1`, mas o alvo core arm64 fornece `PAHOLE_FLAGS=--btf_gen_floats`
+   em seus make goals; não presumir que `-j1` seja efetivo sem medir
+   a invocação. Medir as seções antes de mudar jobs ou flags.
 5. Se uma segunda compilação for autorizada, medir o mesmo commit em
    diretórios limpos, distinguindo a variação CI↔CI da diferença versus
    cache incremental histórico. Manter fixos inputs efetivos, revisão do
@@ -241,6 +243,35 @@ O inventário de marcador só é COLLECTED com os três grupos nas contagens
 esperadas, seis amostras presentes e cabeçalhos ELF AArch64 válidos.
 Staging redirecionado, arquivos inválidos ou amostras faltantes não são
 tratados como evidência de paridade. Esse resumo não valida a assinatura.
+
+O campo diagnóstico opcional `host_runtime` (`rodin-full166-host-runtime/v1`)
+registra versões de pacotes Ubuntu amd64 allowlisted (libc/bin/dev/locales,
+libssl3t64/libssl-dev e openssl), versão glibc/openssl normalizada
+e SHA/tamanho dos ELFs distro fixos libc, loader, libssl, libcrypto e openssl.
+`ImageVersion` permanece no campo `runner`. Não percorre diretórios de build
+ou chaves, não publica caminhos/env/saída bruta, e `PARTIAL` significa
+metadados ausentes. É uma medida da instalação do host ao fim do job, não
+prova quais dependências uma ação hermética usou. O run 51919759688 instalou
+`locales` e atualizou glibc de 2.39-0ubuntu8.12 para 2.39-0ubuntu8.14,
+ao contrário do run 51890376263; essa variável merece controle numa nova
+comparação, sem atribuí-la automaticamente à divergência. O diagnóstico
+não muda pinos históricos ou o gate, e recibos antigos sem o campo continuam
+interpretáveis. Para inspeção local isolada (sem build):
+`python3 -B ci/rodin/full166/host_runtime_fingerprint.py`.
+
+O campo diagnóstico opcional `layout_fingerprints` (`rodin-full166-layout/v1`)
+separa `core_status` da disponibilidade das amostras de módulos. Digest
+de todos os headers/seções/PHDR e layouts relativos do ELF, contagens e
+digests do System.map e das regiões KALLSYMS/certificado público já
+embutido permitem distinguir deslocamento/ordenação de mudança de conteúdo.
+O `llvm-objcopy` com hash histórico pinado recria **a Image candidata**
+em temporário privado e limitado, com flags exatas do Kbuild; somente
+digest/tamanho/paridade candidata são emitidos. Não guarda ELF/Image,
+nomes de símbolos, endereços brutos, certificados ou chaves. Obter
+recibo de layout da bancada histórica quando acessível, comparar sem
+repinar referente original. Layout `PARTIAL` não implica equivalência
+e nunca muda o gate de igualdade binária.
+
 
 Na bancada, no staging que produziu a pré-release e os 1.012 KOs do
 inventário histórico, **nenhum** arquivo termina no marcador
