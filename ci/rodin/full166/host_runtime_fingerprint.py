@@ -81,7 +81,7 @@ def glibc_version(reply):
 def openssl_versions(reply):
     out = {"program": None, "library": None}
     m = re.fullmatch(
-        rf"OpenSSL ({OPENSSL_VERSION}) {DATE}(?: \(Library: OpenSSL ({OPENSSL_VERSION}) {DATE}\))?\n?",
+        rf"OpenSSL ({OPENSSL_VERSION}) +{DATE}(?: \(Library: OpenSSL ({OPENSSL_VERSION}) +{DATE}\))?\n?",
         reply or "",
     )
     if m:

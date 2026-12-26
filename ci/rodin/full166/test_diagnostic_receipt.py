@@ -132,6 +132,15 @@ class DiagnosticReceipt(unittest.TestCase):
         self.assertNotIn("/private/layout-input", json.dumps(got))
         self.assertNotIn("gate_pass", got)
 
+    def test_hermetic_crypto_is_optional_diagnostic(self):
+        with patch.object(dr.hermetic_openssl, "collect", return_value={"status": "PARTIAL"}) as q:
+            got = dr.collect(self.ws, {})
+        q.assert_called_once_with(self.ws)
+        self.assertEqual(got["hermetic_openssl"]["status"], "PARTIAL")
+        self.assertIn("host_runtime", got)
+        self.assertIn("layout_fingerprints", got)
+        self.assertNotIn("gate_pass", got)
+
     def test_short_module_and_cap(self):
         self.add("kernel/tiny.ko", b"x")
         got = dr.module_summary(self.ws)

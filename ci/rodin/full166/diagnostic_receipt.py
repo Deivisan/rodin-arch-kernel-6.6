@@ -10,6 +10,7 @@ import stat
 
 import fingerprint as fp
 import host_runtime_fingerprint as host_runtime
+import hermetic_openssl
 
 HERE = Path(__file__).resolve().parent
 MAGIC = b"~Module signature appended~\n"
@@ -127,6 +128,7 @@ def collect(ws, env):
             "scope": "forensics only; not the verify gate; no physical test",
             "runner": runner_metadata(env), "fingerprints": diag,
             "host_runtime": host_runtime.collect(),
+            "hermetic_openssl": hermetic_openssl.collect(ws),
             "layout_fingerprints": layout_summary(ws),
             "module_signature_markers": module_summary(ws)}
 

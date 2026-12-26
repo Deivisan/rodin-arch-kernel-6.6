@@ -259,6 +259,31 @@ não muda pinos históricos ou o gate, e recibos antigos sem o campo continuam
 interpretáveis. Para inspeção local isolada (sem build):
 `python3 -B ci/rodin/full166/host_runtime_fingerprint.py`.
 
+O host OpenSSL acima não é necessariamente o gerador do certificado. A
+lista hermética do Kleaf declara o prebuilt público OpenSSL em
+`prebuilts/build-tools/linux-x86/bin/openssl` (`prebuilts/build-tools`
+revision `bfa65e7422cc88dc64ef3ca224daf214a77fb4d5`). A bancada histórica
+confirmou SHA `036ac7ad03c242658e8a9654346bb43b2c6b81800e3124eeca169ec935ac1f30`,
+OpenSSL 1.1.1n, ELF x86-64 com dependências `libc`, `libm`, `libdl`,
+`libpthread`, `librt`, `libgcc_s`, sem libssl/libcrypto externas pelo
+DT_NEEDED. O campo independente `hermetic_openssl` coleta digest,
+tamanho e nomes de dependências DT_NEEDED (não endereços/caminhos), e
+consulta `version` somente para aquele binário exato e com prazo limitado.
+Não lê PEM/chaves, nem presume que a declaração PATH ateste a execução.
+A comparação de SHA desse tool é diagnóstica, não gate/pino de release.
+
+A Image histórica confirmou lista pública SHA `30ae3bc2…` com um DER
+X.509 de 1.357 B + 3 B zero; DER SHA `5c1349eb365c3b55dbac461bf7a0c059a4ed383d91e7f8daa41905f2a0b7e3b4`,
+SPKI público SHA `d6d8978586d1738e0fe28173fb7e919916db5d2264df39c6c1053bee25091c45`.
+A validade começa em 26/12/2026 00:42:01 UTC, durante o build final
+incremental, não no epoch do Kbuild. O certificado público é recuperável
+pela Image verificada, mas não recupera chave privada ou autoriza replay
+ou troca de credenciais. A divergência histórica não é atribuída só ao
+OpenSSL/certificado; layout, linker e runtime permanecem discriminantes.
+O recibo local de layout histórico (somente hashes/contagens, vmlinux e
+Image exatos) tem SHA `80891de5e450f5d6f1b76eda5fc66e2678c2de729a7d521671ebe6a924ddbf43`;
+não é novo pino nem substitui o gate.
+
 O campo diagnóstico opcional `layout_fingerprints` (`rodin-full166-layout/v1`)
 separa `core_status` da disponibilidade das amostras de módulos. Digest
 de todos os headers/seções/PHDR e layouts relativos do ELF, contagens e
