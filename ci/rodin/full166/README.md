@@ -227,3 +227,32 @@ da tentativa corrente, não há resultado de gate. Staging ausente não
 reutiliza inventário anterior. Verificar somente outputs estáveis de uma
 compilação concluída; uma segunda verificação no mesmo diretório de recibos
 é recusada enquanto a primeira estiver em andamento.
+
+### Próxima coleta pública (sem mudar os pinos de release)
+
+Uma ausência de GNU sort ou `en_US.UTF-8` deve parar no preflight, **antes**
+de compilar; gerar a locale no runner não altera `LC_ALL` do Kleaf.
+O step de diagnóstico independente, inclusive se uma fase falhar, grava
+`fingerprints-diagnostic.json` com os hashes disponíveis, comparação com a
+referência pinada, revisão/run/versão-imagem do runner (allowlist) e resumo
+de tamanho/trailer de amostras KO. PARTIAL não é aprovação; a falha do
+step de compilação/verify continua determinando o resultado do job.
+
+Na bancada, no staging que produziu a pré-release e os 1.012 KOs do
+inventário histórico, **nenhum** arquivo termina no marcador
+`~Module signature appended~`. Isto inclui 175 core, 719 KDM e 118 vendor;
+a presença/ausência desse marcador é só classificação de formato, não
+verificação criptográfica. A config core `MODULE_SIG_ALL=y` e a config KDM
+sem essa flag não bastam para inferir o formato final do staging. Os 135
+KOs core byte-idênticos no run anterior também excluem uma explicação
+universal de mudança de assinatura. O diagnóstico não procura arquivos de
+chave e não exporta material de assinatura.
+
+Depois da revisão/merge de fonte, uma execução manual completa
+`preflight sync _config core vendor verify`, jobs=4 (como o run de
+referência), fornece Image/config de core, catálogo e KO na **mesma**
+compilação. O artefato anterior não contém Image/vmlinux/KO do CI, logo
+não permite localizar diferenças de seção retroativamente. Evitar uma
+compilação só do core e depois outra inteira sem reaproveitar evidência.
+Registrar SHA da branch efetivamente compilada; não disparar automaticamente
+por PR, aceitar gate vermelho ou substituir o hash de release.

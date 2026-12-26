@@ -79,6 +79,14 @@ def preflight(a):
     for tool in ("git", "python3", "bash"):
         if not shutil.which(tool):
             print("MISSING", tool); ok = False
+    from symvers_full166 import require_collation
+    import locale
+    try:
+        require_collation()
+        print("OK  GNU sort/en_US.UTF-8 catalogue collation")
+    except (ValueError, OSError, locale.Error, subprocess.SubprocessError):
+        print("BAD catalogue collation (GNU sort and en_US.UTF-8 required)")
+        ok = False
     g = free_gib(a.workspace)
     print(f"free_gib={g:.1f} (need >= {pins()['preflight_gib']})")
     ok &= g >= pins()["preflight_gib"]

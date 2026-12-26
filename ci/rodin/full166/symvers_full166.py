@@ -28,6 +28,20 @@ def input_paths(raw, expected_digest):
     return paths
 
 
+def require_collation():
+    """Check before an expensive build; no global build-locale change."""
+    old_locale = locale.setlocale(locale.LC_COLLATE)
+    try:
+        locale.setlocale(locale.LC_COLLATE, UTF8_COLLATION)
+    finally:
+        locale.setlocale(locale.LC_COLLATE, old_locale)
+    version = subprocess.run(["sort", "--version"], capture_output=True, check=True,
+                             env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}).stdout
+    lines = version.splitlines()
+    if not lines or b"GNU coreutils" not in lines[0]:
+        raise ValueError("GNU sort required")
+
+
 def union(root, paths):
     """First provider in the locked order wins; retain exact tab/namespace bytes."""
     root = Path(root).resolve(strict=True)
@@ -49,11 +63,7 @@ def union(root, paths):
         raise ValueError("empty symvers union")
     # GNU sort silently falls back to C when the requested locale is absent.
     # Fail rather than emitting a plausible but differently ordered catalogue.
-    old_locale = locale.setlocale(locale.LC_COLLATE)
-    try:
-        locale.setlocale(locale.LC_COLLATE, UTF8_COLLATION)
-    finally:
-        locale.setlocale(locale.LC_COLLATE, old_locale)
+    require_collation()
     output = subprocess.run(["sort", "-t", "\t", "-k2,2"],
                             input=b"".join(selected.values()), capture_output=True,
                             check=True, env={"LC_ALL": UTF8_COLLATION, "PATH": "/usr/bin:/bin"}).stdout

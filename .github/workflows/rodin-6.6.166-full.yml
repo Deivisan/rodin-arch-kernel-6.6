@@ -33,7 +33,10 @@ jobs:
       - name: Install host build dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq bc bison cpio flex libelf-dev libssl-dev lz4 pahole rsync tar xz-utils zlib1g-dev
+          sudo apt-get install -y -qq bc bison cpio flex libelf-dev libssl-dev locales lz4 pahole rsync tar xz-utils zlib1g-dev
+          # Generate the catalogue collation before hours of compilation.
+          # Do not export LC_ALL into the build; Kleaf owns that environment.
+          sudo locale-gen en_US.UTF-8
       - name: Checkout recipe branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -61,6 +64,21 @@ jobs:
             echo "::endgroup::"
           done
           exit $rc
+      - name: Collect available diagnostic fingerprints
+        if: always()
+        continue-on-error: true
+        run: |
+          set -eu
+          R="$GITHUB_WORKSPACE/ci/rodin/full166"
+          P="$RUNNER_TEMP/rodin-full166"
+          test -f "$R/diagnostic_receipt.py" || exit 0
+          mkdir -p "$P"
+          tmp="$(mktemp "$P/.diagnostic.XXXXXX")"
+          trap 'rm -f "$tmp"' EXIT
+          # PARTIAL is forensic evidence, not a successful build. The
+          # preceding selected-phases step's original failure is preserved.
+          python3 -B "$R/diagnostic_receipt.py" --workspace "$P/src" >"$tmp"
+          mv "$tmp" "$P/fingerprints-diagnostic.json"
       - name: Upload receipts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -71,5 +89,6 @@ jobs:
             ${{ runner.temp }}/rodin-full166/verify.json
             ${{ runner.temp }}/rodin-full166/modules-inventory.sha256
             ${{ runner.temp }}/rodin-full166/Module.symvers.union
+            ${{ runner.temp }}/rodin-full166/fingerprints-diagnostic.json
           if-no-files-found: warn
           retention-days: 7
