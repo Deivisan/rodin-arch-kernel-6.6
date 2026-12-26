@@ -148,7 +148,12 @@ def bazel(a, target, phase):
     env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
                KBUILD_BUILD_JOBS=str(jobs), MAKEFLAGS=f"-j{jobs}",
                OUT_DIR=str(out), DEVICE_MODULES_DIR=KDM)
-    cmd = ["nice", "-n", "10", "tools/bazel", "--batch",
+    # _setup_env.sh is mandatory (same as ci/rodin/build.py and the local
+    # build-full.sh): it exports KERNEL_VERSION=kernel-6.6 and
+    # DEFCONFIG_OVERLAYS from build.config. Without it the mgk
+    # key_value_repo generates KERNEL_VERSION="" and Kleaf resolves the
+    # common package to //:build.config.constants, which does not exist.
+    bazel_cmd = ["nice", "-n", "10", "tools/bazel", "--batch",
            f"--output_user_root={cache}", f"--output_base={cache}/output_base-full166",
            f"--output_root={out}", "build", f"--make_jobs={jobs}", f"--jobs={jobs}",
            "--experimental_writable_outputs", "--noenable_bzlmod", "--nogzip_is_pigz",
@@ -156,6 +161,10 @@ def bazel(a, target, phase):
            f"--repo_manifest={ws}:{HERE / 'source-lock.xml'}",
            "--//build/bazel_mgk_rules:kernel_version=6.6", "--lto=thin", "--show_timestamps",
            "--defconfig_fragment=//kernel-6.6:kernel/configs/rodin-arch.config", target]
+    import shlex
+    shell = ("set -e; source \"$DEVICE_MODULES_DIR/kernel/kleaf/_setup_env.sh\"; "
+             "exec " + " ".join(shlex.quote(c) for c in bazel_cmd))
+    cmd = ["bash", "-c", shell]
     log = logs / f"{phase}.log"
     t0 = time.time()
     rc = run(cmd, cwd=ws, env=env, log=log, check=False)
@@ -237,9 +246,24 @@ def verify(a):
         rep["Module.symvers.union"] = sha(u)
         ml = [r for r in rows if "\tmodule_layout\t" in r]
         rep["module_layout"] = ml[0].split("\t")[0] if ml else None
+    # Fail-closed gate (issue arch-linux-rodin#530): every identity that
+    # the prerelease published must match byte for byte; a missing file
+    # or a divergent SHA is a failure, never a pass.
+    pre = pins()["prerelease"]
+    rep["gate"] = {
+        "Image_equal_prerelease": rep.get("Image") == pre["Image"],
+        "config_equal_prerelease": rep.get("config_sha256") == pre["config.txt"],
+        "Module.symvers.union_equal_prerelease":
+            rep.get("Module.symvers.union") == pre["Module.symvers.union"],
+        "module_layout_equal_prerelease":
+            rep.get("module_layout") == pre["module_layout"],
+        "staging_modules_equal_prerelease":
+            rep.get("staging_modules") == pre["modules"],
+    }
+    rep["gate_pass"] = all(rep["gate"].values())
     print(json.dumps(rep, indent=1))
     (Path(a.workspace).resolve().parent / "verify.json").write_text(json.dumps(rep, indent=1))
-    return 0
+    return 0 if rep["gate_pass"] else 1
 
 
 def main():
