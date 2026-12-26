@@ -1,9 +1,11 @@
 """Small offline coverage of the real verify entry point; no kernel build."""
 import contextlib
+import fcntl
 import hashlib
 import io
 import json
 import locale
+import os
 import tempfile
 import types
 import unittest
@@ -137,6 +139,52 @@ class Full166(unittest.TestCase):
             self.assertEqual(receipt["physical_test"], "NOT_TESTED")
             (k / "Image").write_bytes(b"original")
             self.assertEqual(build.verify(args), 0)
+
+    def test_retire_stale_pass_and_inventory_before_collecting(self):
+        old = self.base / "archive"
+        old.write_text('{"gate_pass":true}')
+        report = self.base / "verify.json"
+        report.symlink_to(old)
+        inv = self.base / "modules-inventory.sha256"
+        inv.write_text("previous inventory")
+        (self.out / self.inputs[2]).unlink()
+        args = types.SimpleNamespace(workspace=self.ws)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(build.verify(args), 1)
+        current = report.read_text()
+        self.assertFalse(json.loads(current)["gate_pass"])
+        self.assertIn("symvers_error", json.loads(current))
+        self.assertNotIn(str(self.base), current)
+        self.assertEqual(old.read_text(), '{"gate_pass":true}')
+        self.assertFalse(report.is_symlink())
+        self.assertFalse(inv.exists())
+
+    def test_interrupted_verify_publishes_no_partial_or_stale_receipts(self):
+        names = ("verify.json", "modules-inventory.sha256", "Module.symvers.union")
+        for name in names:
+            (self.base / name).write_text("previous run")
+        original = Path.write_text
+        def interrupted(path, *args, **kwargs):
+            if path.name == "verify.json":
+                original(path, "{partial")
+                raise OSError("short write")
+            return original(path, *args, **kwargs)
+        with contextlib.redirect_stdout(io.StringIO()), patch.object(Path, "write_text", interrupted):
+            with self.assertRaises(OSError):
+                build.verify(types.SimpleNamespace(workspace=self.ws))
+        self.assertTrue(all(not (self.base/name).exists() for name in names))
+
+    def test_second_verifier_does_not_retire_the_first_result(self):
+        report = self.base / "verify.json"
+        report.write_text("active verifier")
+        fd = os.open(self.base, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaisesRegex(RuntimeError, "another verifier"):
+                build.verify(types.SimpleNamespace(workspace=self.ws))
+            self.assertEqual(report.read_text(), "active verifier")
+        finally:
+            os.close(fd)
 
 
 if __name__ == "__main__":

@@ -13,9 +13,13 @@ GROUP = (".head.text", ".text", ".rodata", ".notes", ".note.gnu.build-id", ".BTF
          ".init.text", ".init.data", ".data", ".data..percpu", ".modinfo", "__versions",
          ".debug_info", ".debug_line", ".debug_str", ".comment")
 TOOLS = {k: "prebuilts/clang/host/linux-x86/clang-r510928/bin/" + k
-         for k in ("clang", "ld.lld", "llvm-objcopy", "llvm-strip")}
+         for k in ("clang", "clang.real", "ld.lld", "llvm-objcopy", "llvm-strip")}
 TOOLS.update(pahole="prebuilts/kernel-build-tools/linux-x86/bin/pahole",
              bazel="prebuilts/kernel-build-tools/bazel/linux-x86_64/bazel")
+# Known internal aliases in the pinned public prebuilts. The compiler
+# launcher 'clang' is a Go wrapper; 'clang.real' selects the real clang-18.
+TOOL_ALIASES = {"clang.real":"clang-18", "ld.lld":"lld", "llvm-strip":"llvm-objcopy",
+                "bazel":"bazel-7.1.1-linux-x86_64"}
 SAMPLES = {
     "core_drift": "kernel/arch/arm64/geniezone/gzvm.ko",
     "core_control": "kernel/crypto/af_alg.ko",
@@ -165,13 +169,36 @@ def env_matches(path):
     expected = ENV_EXPECTED
     found = {}
     for line in path.read_text().splitlines():
-        key, sep, raw = line.partition("=")
-        key = key.removeprefix("declare -x ")
-        if sep and key in expected:
-            if key in found:
-                raise ValueError("duplicate environment declaration")
-            found[key] = raw == '"' + expected[key] + '"'
+        line = line.lstrip()
+        prefix = next((p for p in ("declare -x ", "export ", "readonly ", "unset ")
+                       if line.startswith(p)), "")
+        key, sep, raw = line[len(prefix):].partition("=")
+        name = key.removesuffix("+")
+        if name not in expected:
+            continue
+        if name in found:
+            raise ValueError("duplicate environment declaration")
+        # This is a Kleaf declaration snapshot, not a shell interpreter.
+        # Never run expansions or export any unknown values.
+        found[name] = (prefix == "declare -x " and key == name and sep == "="
+                       and raw == '"' + expected[name] + '"')
     return {k: ("MATCH" if found[k] else "DIFFERENT") if k in found else "MISSING" for k in expected}
+
+
+def recipe_input(ws, key, path):
+    # The entire bazel-bin or prebuilts root can be a legitimate workspace
+    # link. Only accept the exact known public product below that root,
+    # including the handful of versioned aliases resolved by the toolchain.
+    root = ws / ("prebuilts" if key.startswith("tool_") else "bazel-bin")
+    want = root.resolve(strict=True) / path.relative_to(root)
+    targets = {want}
+    alias = TOOL_ALIASES.get(key.removeprefix("tool_")) if key.startswith("tool_") else None
+    if alias:
+        targets.add(want.with_name(alias))
+    actual = want.resolve(strict=True)
+    if actual not in targets or not actual.is_file():
+        raise ValueError("not a regular pinned product")
+    return actual
 
 
 def collect(ws):
@@ -187,7 +214,9 @@ def collect(ws):
     result, missing, invalid = {}, [], []
     for key, (func,*args) in tasks.items():
         try:
-            result[key] = func(*args)
+            result[key] = func(*(recipe_input(ws, key, p) for p in args))
+            if func is env_matches and "MISSING" in result[key].values():
+                missing.append(key)
         except FileNotFoundError:
             missing.append(key)
         except (OSError, ValueError, struct.error):
@@ -215,7 +244,10 @@ def compare(ref, got):
     b = image_got.get("one_mib_blocks_sha256")
     blocks = None if b is None else [
         i for i in range(max(len(a), len(b))) if i >= min(len(a), len(b)) or a[i] != b[i]]
-    return {"core_config_matches_reference": match(ref["core_config"], got.get("core_config")),
+    return {"image_matches_reference": match(image_ref["sha256"], image_got.get("sha256")),
+            "gnu_build_id_matches_reference": match(image_ref["gnu_build_id"], image_got.get("gnu_build_id")),
+            "core_config_matches_reference": match(ref["core_config"], got.get("core_config")),
+            "vendor_config_matches_reference": match(ref["vendor_config"], got.get("vendor_config")),
             "ci_ikconfig_matches_ci_core_config": (
                 None if "core_ikconfig_sha256" not in image_got or "core_config" not in got
                 else image_got["core_ikconfig_sha256"] == got["core_config"]),
@@ -223,6 +255,8 @@ def compare(ref, got):
             "public_cert_list_matches_reference": match(image_ref["embedded_public_cert_list"], image_got.get("embedded_public_cert_list")),
             "banner_matches_reference": match(image_ref["linux_banner_sha256"], image_got.get("linux_banner_sha256")),
             "different_image_blocks_mib": blocks, "different_vmlinux_sections": diff_sections("vmlinux"),
+            "vmlinux_matches_reference": match(ref["vmlinux"]["sha256"], got.get("vmlinux", {}).get("sha256")),
+            "ko_files_match_reference": {k:match(ref[k]["sha256"], got.get(k, {}).get("sha256")) for k in SAMPLES},
             "different_ko_sections": {k:diff_sections(k) for k in SAMPLES},
             "tools_match_reference": {k:match(ref["tool_"+k], got.get("tool_"+k)) for k in TOOLS}}
 

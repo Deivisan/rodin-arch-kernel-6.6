@@ -89,6 +89,11 @@ class FingerprintTests(unittest.TestCase):
         c=fp.compare(ref,partial)
         self.assertIsNone(c["core_config_matches_reference"])
         self.assertIsNone(c["different_image_blocks_mib"])
+        self.assertIsNone(c["image_matches_reference"])
+        self.assertIsNone(c["gnu_build_id_matches_reference"])
+        self.assertIsNone(c["vmlinux_matches_reference"])
+        self.assertIsNone(c["vendor_config_matches_reference"])
+        self.assertTrue(all(v is None for v in c["ko_files_match_reference"].values()))
         self.assertTrue(all(v is None for v in c["different_ko_sections"].values()))
 
     def test_independent_fingerprints(self):
@@ -110,6 +115,46 @@ class FingerprintTests(unittest.TestCase):
         report=fp.env_matches(p)
         self.assertEqual(report["KBUILD_BUILD_USER"],"DIFFERENT")
         self.assertNotIn("example.test",json.dumps(report))
+
+    def test_same_selected_sections_dont_imply_whole_ko_match(self):
+        ref=json.loads((Path(fp.__file__).parent/"reference/fingerprints-v1.json").read_bytes())
+        got=copy.deepcopy(ref)
+        got["core_drift"]["sha256"]="0"*64
+        c=fp.compare(ref,got)
+        self.assertEqual(c["different_ko_sections"]["core_drift"],[])
+        self.assertFalse(c["ko_files_match_reference"]["core_drift"])
+        self.assertTrue(c["ko_files_match_reference"]["core_control"])
+
+    def test_tool_wrapper_is_not_the_compiler(self):
+        launcher=self.d/fp.TOOLS["clang"]
+        launcher.parent.mkdir(parents=True)
+        launcher.write_bytes(b"wrapper")
+        driver=launcher.with_name("clang-18")
+        driver.write_bytes(b"compiler")
+        alias=launcher.with_name("clang.real")
+        alias.symlink_to(driver.name)
+        rn=fp.collect(self.d)
+        self.assertEqual(rn["tool_clang"],fp.sha(b"wrapper"))
+        self.assertEqual(rn["tool_clang.real"],fp.sha(b"compiler"))
+        # A different, unlisted input is not the compiler, even if present.
+        alias.unlink()
+        alias.symlink_to(launcher.name)
+        rn=fp.collect(self.d)
+        self.assertIn("tool_clang.real",rn["invalid"])
+        self.assertNotIn("tool_clang.real",rn)
+
+    def test_incomplete_or_ambiguous_environment_is_not_parity(self):
+        p=self.d/"bazel-bin"/fp.KDM/(fp.CORE+"_env.sh")
+        p.parent.mkdir(parents=True)
+        p.write_text('declare -x ARCH="arm64"\n')
+        rn=fp.collect(self.d)
+        self.assertIn("core_env",rn["missing"])
+        self.assertEqual(rn["core_env"]["ARCH"],"MATCH")
+        self.assertEqual(rn["core_env"]["LC_ALL"],"MISSING")
+        p.write_text('declare -x ARCH="arm64"\nexport ARCH=another\n')
+        rn=fp.collect(self.d)
+        self.assertIn("core_env",rn["invalid"])
+        self.assertNotIn("core_env",rn)
 
 
 if __name__ == "__main__":

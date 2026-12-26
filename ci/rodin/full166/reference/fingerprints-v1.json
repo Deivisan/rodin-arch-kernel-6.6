@@ -333,6 +333,7 @@
   "status": "COLLECTED",
   "tool_bazel": "d93508529d41136065c7b1e5ff555fbfb9d18fd00e768886f2fc7dfb53b05b43",
   "tool_clang": "dc739fc44bb889146bd47732912cad457200af7de7c2fb5a7509b7a9974d6d67",
+  "tool_clang.real": "76a620d8177fb973af7470a54d3b57f328e8dc1693d6017dab0d1496435fe271",
   "tool_ld.lld": "27fdf99341929eab1f615a3172169b8dadd117b76a05b0abfa0a21873d1626a0",
   "tool_llvm-objcopy": "3dd6467f1cee466c7c5dc3de2038001bde68816323bcbe2ac0f003fc8fbd402c",
   "tool_llvm-strip": "3dd6467f1cee466c7c5dc3de2038001bde68816323bcbe2ac0f003fc8fbd402c",

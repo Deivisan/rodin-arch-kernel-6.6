@@ -208,6 +208,39 @@ def check_config(cfg):
 
 
 def verify(a):
+    # Publish complete files only; verify.json is the commit marker. Retire
+    # previous receipts *before* an unreadable input or interrupted diagnostic
+    # can leave an old PASS visible to the unconditional artifact uploader.
+    parent = Path(a.workspace).resolve().parent
+    # All three fixed names share this directory. Two local verifiers must
+    # not interleave their individual renames (the hosted jobs are isolated).
+    import fcntl
+    fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError("another verifier owns this receipt directory") from None
+        return _publish_verify(a, parent)
+    finally:
+        os.close(fd)
+
+
+def _publish_verify(a, parent):
+    filenames = ("verify.json", "modules-inventory.sha256", "Module.symvers.union")
+    for name in filenames:
+        (parent / name).unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(dir=parent, prefix=".full166-verify-") as tmp:
+        staged = Path(tmp)
+        rc = _verify(a, staged)
+        for name in (*filenames[1:], filenames[0]):
+            candidate = staged / name
+            if candidate.exists():
+                candidate.replace(parent / name)
+        return rc
+
+
+def _verify(a, staged):
     b = bin_dir(a)
     k = b / "mgk_64_k66_kernel_aarch64.user"
     rep = {"physical_test": "NOT_TESTED"}
@@ -227,7 +260,7 @@ def verify(a):
         kos = sorted(staging.rglob("*.ko"))
         rep["staging_modules"] = len(kos)
         rep["staging_modules_expected"] = 1012
-        inv = Path(a.workspace).resolve().parent / "modules-inventory.sha256"
+        inv = staged / "modules-inventory.sha256"
         with open(inv, "w") as f:
             for ko in kos:
                 f.write(f"{sha(ko)}  {ko.relative_to(staging)}\n")
@@ -237,12 +270,8 @@ def verify(a):
     from symvers_full166 import input_paths, union
     import locale
     lock = "reference/full-symvers-inputs.list"
-    dest = Path(a.workspace).resolve().parent / "Module.symvers.union"
+    dest = staged / "Module.symvers.union"
     try:
-        # A reused workspace must not publish the previous run's catalogue if
-        # this attempt fails. Recreate the receipt without following an old
-        # destination symlink or exposing a partial file on a write error.
-        dest.unlink(missing_ok=True)
         paths = input_paths((HERE / lock).read_bytes(), pins()["inputs_sha256"][lock])
         data, rep["symvers_catalogue"] = union(b.parent, paths)
         with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".full166-symvers-") as td:
@@ -253,7 +282,11 @@ def verify(a):
         layout = [line.split(b"\t", 1)[0].decode("ascii") for line in data.splitlines()
                   if line.split(b"\t")[1] == b"module_layout"]
         rep["module_layout"] = layout[0] if len(layout) == 1 else None
-    except (ValueError, OSError, locale.Error, subprocess.SubprocessError) as exc:
+    except (OSError, subprocess.SubprocessError) as exc:
+        # Exception strings (including both filenames on rename failure)
+        # can contain the host's absolute build paths or command arguments.
+        rep["symvers_error"] = f"symvers input/output unavailable ({type(exc).__name__})"
+    except (ValueError, locale.Error) as exc:
         rep["symvers_error"] = str(exc)
     # Fail-closed gate (issue arch-linux-rodin#530): every identity that
     # the prerelease published must match byte for byte; a missing file
@@ -277,13 +310,17 @@ def verify(a):
     diag = collect(Path(a.workspace).resolve())
     ref_file = HERE / reference_path
     reviewed = pins()["inputs_sha256"].get(reference_path)
-    if reviewed and sha(ref_file) == reviewed:
-        diag["compared_to_historical"] = compare(json.loads(ref_file.read_text()), diag)
+    try:
+        reference = ref_file.read_bytes() if reviewed else None
+    except OSError:
+        reference = None
+    if reference is not None and hashlib.sha256(reference).hexdigest() == reviewed:
+        diag["compared_to_historical"] = compare(json.loads(reference), diag)
     else:
         diag["comparison"] = "NO_VERIFIED_BASELINE"
     rep["rebuild_fingerprints"] = diag
     print(json.dumps({k:v for k,v in rep.items() if k != "rebuild_fingerprints"}, indent=1))
-    (Path(a.workspace).resolve().parent / "verify.json").write_text(json.dumps(rep, indent=1))
+    (staged / "verify.json").write_text(json.dumps(rep, indent=1))
     return 0 if rep["gate_pass"] else 1
 
 

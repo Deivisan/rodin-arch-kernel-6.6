@@ -170,11 +170,14 @@ O `verify.json` agora inclui `rebuild_fingerprints` para comparar o próximo
 candidato à [referência histórica](reference/fingerprints-v1.json):
 
 1. Verificar `status` e `missing`/`invalid`. Comparar IKCONFIG extraída da
-   Image, config efetiva de **ambos** os targets, binários reais (clang, lld,
+   Image, config efetiva de **ambos** os targets, binários reais (launcher
+   `clang` e compilador `clang.real` → `clang-18`, lld,
    Bazel, pahole, objcopy, strip) e ambiente *gerado* pelo Kleaf. No baseline
    ambos os ambientes têm epoch 0, UTC/C, `kleaf@build-host`, número de build
    1, `LOCALVERSION` de ambiente vazio (config tem `-rodin-arch1`). Pinos
-   do manifesto e versão impressa não substituem hashes do executável. Se o
+   do manifesto e versão impressa não substituem hashes do executável. O
+   ambiente é um retrato das declarações geradas, não uma execução do shell;
+   campos ausentes ou declarações repetidas ficam sem confirmação. Se o
    runner diferir, corrigir o input/ambiente em vez de mudar a referência.
 2. Comparar build ID, 37 blocos de 1 MiB (o último é parcial), banner por
    digest e as seções por nome de vmlinux. No alvo arm64 o objcopy descarta
@@ -193,7 +196,10 @@ candidato à [referência histórica](reference/fingerprints-v1.json):
    a Image histórica. Se uma identidade nova de release for necessária,
    tratá-la explicitamente como candidata nova.
 4. Comparar seções de seis KOs: um diferente e um controle idêntico de
-   core, KDM e vendor no run anterior. `.text`, `.rodata`, `__versions`,
+   core, KDM e vendor no run anterior. A igualdade do arquivo inteiro é
+   registrada separadamente: até com todas as seções selecionadas iguais,
+   dados não amostrados ou um trailer ainda podem divergir.
+   `.text`, `.rodata`, `__versions`,
    `.BTF`, metadados/debug e nota distinguem classes de mudança. Na bancada,
    só os 175 KOs core têm `.BTF` (40 divergentes); os outros 207 divergentes
    são KDM/vendor sem essa seção. Não atribuir tudo à serialização do BTF.
@@ -213,3 +219,11 @@ já existentes, sem compilação: `python3 -B ci/rodin/full166/fingerprint.py
 --workspace "$W"`. A comparação aparece no `verify.json` da fase `verify`;
 os campos nulos significam *sem evidência*. O exit code do gate original
 continua a exigir os hashes completos.
+
+Em uma verificação repetida, os três recibos anteriores são retirados no
+início. Os arquivos desta tentativa são preparados fora dos nomes públicos
+e publicados por renomeação, com `verify.json` por último. Sem esse JSON
+da tentativa corrente, não há resultado de gate. Staging ausente não
+reutiliza inventário anterior. Verificar somente outputs estáveis de uma
+compilação concluída; uma segunda verificação no mesmo diretório de recibos
+é recusada enquanto a primeira estiver em andamento.
