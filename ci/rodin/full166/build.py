@@ -231,7 +231,7 @@ def verify(a):
         with open(inv, "w") as f:
             for ko in kos:
                 f.write(f"{sha(ko)}  {ko.relative_to(staging)}\n")
-        rep["inventory"] = str(inv)
+        rep["inventory"] = inv.name
     # The prerelease union includes strict provider precedence and 57 vendor
     # target outputs, not just the two core/KDM tables.
     from symvers_full166 import input_paths, union
@@ -270,7 +270,19 @@ def verify(a):
             rep.get("staging_modules") == pre["modules"],
     }
     rep["gate_pass"] = all(rep["gate"].values())
-    print(json.dumps(rep, indent=1))
+    # Diagnostics are retained by the existing receipt artifact. The canonical
+    # byte gate above is unchanged; a partial fingerprint grants no admission.
+    from fingerprint import collect, compare
+    reference_path = "reference/fingerprints-v1.json"
+    diag = collect(Path(a.workspace).resolve())
+    ref_file = HERE / reference_path
+    reviewed = pins()["inputs_sha256"].get(reference_path)
+    if reviewed and sha(ref_file) == reviewed:
+        diag["compared_to_historical"] = compare(json.loads(ref_file.read_text()), diag)
+    else:
+        diag["comparison"] = "NO_VERIFIED_BASELINE"
+    rep["rebuild_fingerprints"] = diag
+    print(json.dumps({k:v for k,v in rep.items() if k != "rebuild_fingerprints"}, indent=1))
     (Path(a.workspace).resolve().parent / "verify.json").write_text(json.dumps(rep, indent=1))
     return 0 if rep["gate_pass"] else 1
 

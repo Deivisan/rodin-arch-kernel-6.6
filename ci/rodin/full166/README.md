@@ -158,3 +158,58 @@ da Image exige evidência de seções/objetos; manter o gate de igualdade.
 
 Teste sem downloads ou compilação, a partir da raiz:
 `python3 -B -m unittest discover -s ci/rodin/full166 -p 'test_symvers_full166.py' -v`.
+
+### Se falhar a paridade da Image
+
+O SHA publicado de `config.txt` é **do alvo KDM** (`mgk_64_k66.user`), não
+do núcleo. A Image histórica contém IKCONFIG `722d5675…`, idêntica à config
+gerada por `mgk_64_k66_kernel_aarch64.user_config`. O recibo público antigo
+não guardou a config deste segundo alvo, o ELF nem a Image divergente.
+
+O `verify.json` agora inclui `rebuild_fingerprints` para comparar o próximo
+candidato à [referência histórica](reference/fingerprints-v1.json):
+
+1. Verificar `status` e `missing`/`invalid`. Comparar IKCONFIG extraída da
+   Image, config efetiva de **ambos** os targets, binários reais (clang, lld,
+   Bazel, pahole, objcopy, strip) e ambiente *gerado* pelo Kleaf. No baseline
+   ambos os ambientes têm epoch 0, UTC/C, `kleaf@build-host`, número de build
+   1, `LOCALVERSION` de ambiente vazio (config tem `-rodin-arch1`). Pinos
+   do manifesto e versão impressa não substituem hashes do executável. Se o
+   runner diferir, corrigir o input/ambiente em vez de mudar a referência.
+2. Comparar build ID, 37 blocos de 1 MiB (o último é parcial), banner por
+   digest e as seções por nome de vmlinux. No alvo arm64 o objcopy descarta
+   `.note`/ `.note.gnu.build-id` e informações de debug, mas o build ID
+   deste kernel está na seção alocada **`.notes`**, assim como o BTF reside
+   numa seção alocada. O ELF histórico, relido com as flags do Kbuild,
+   recria a Image exata. Diferença só em nota não equivale a prova de
+   paridade geral; diferenças de tamanho podem deslocar os blocos seguintes.
+3. Verificar o digest da lista de certificados **públicos já embutida**
+   na Image. Ela tem 1.360 B no baseline (`30ae3bc2…`). O core usa
+   `CONFIG_MODULE_SIG_ALL=y` e o caminho padrão de cert gerado pelo Kbuild
+   se ausente; o KDM usa outra configuração. Esta é uma fonte concreta de
+   não determinismo em build limpo, mas **não sabemos** se explica aquela
+   execução nem se explica toda a diferença. Nunca exportar chave privada,
+   copiar cache de assinatura ao runner, desativar verificação ou alterar
+   a Image histórica. Se uma identidade nova de release for necessária,
+   tratá-la explicitamente como candidata nova.
+4. Comparar seções de seis KOs: um diferente e um controle idêntico de
+   core, KDM e vendor no run anterior. `.text`, `.rodata`, `__versions`,
+   `.BTF`, metadados/debug e nota distinguem classes de mudança. Na bancada,
+   só os 175 KOs core têm `.BTF` (40 divergentes); os outros 207 divergentes
+   são KDM/vendor sem essa seção. Não atribuir tudo à serialização do BTF.
+   A receita usa ThinLTO + CFI e o script do pahole pinado especifica
+   `-j1`; medir as seções antes de mudar jobs ou flags.
+5. Se uma segunda compilação for autorizada, medir o mesmo commit em
+   diretórios limpos, distinguindo a variação CI↔CI da diferença versus
+   cache incremental histórico. Manter fixos inputs efetivos, revisão do
+   runner, ferramentas, jobs e timestamps da primeira comparação. Só
+   depois variar um fator isolado. Não aceitar hash de catálogo, ausência
+   de símbolos alterados ou fingerprint parcial como substituto do gate.
+
+O pacote de diagnóstico contém hashes, tamanhos e rótulos públicos fixos;
+não lê arquivos de chaves, não serializa caminhos/objeto/binários nem
+habilita publicação ou hardware. Para coletá-lo isoladamente em outputs
+já existentes, sem compilação: `python3 -B ci/rodin/full166/fingerprint.py
+--workspace "$W"`. A comparação aparece no `verify.json` da fase `verify`;
+os campos nulos significam *sem evidência*. O exit code do gate original
+continua a exigir os hashes completos.

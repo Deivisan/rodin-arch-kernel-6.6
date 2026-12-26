@@ -1,0 +1,548 @@
+{
+  "core_config": "722d5675421de350b16d76947d564610ba8ce9ffab4d98257cafc47b80456ef4",
+  "core_control": {
+    "sections": {
+      ".BTF": {
+        "alloc": false,
+        "bytes": 2924,
+        "sha256": "7a906aac0cd6755c9fb0dddac9a5660e069afa8537a66a6ba1f8f6af929c14a2"
+      },
+      ".comment": {
+        "alloc": false,
+        "bytes": 184,
+        "sha256": "0d374f7e274cdc9e91834188fb5bfb3adcb3aefe9b52f67ceaf2c14178ba4d42"
+      },
+      ".data": {
+        "alloc": true,
+        "bytes": 536,
+        "sha256": "0a12cf921c62877377c21c90632a4680315f97719b22e00ec471f97f90475b7e"
+      },
+      ".debug_info": {
+        "alloc": false,
+        "bytes": 88978,
+        "sha256": "53dbc7ea4e9e1978bcab76e915804ec40c1cdd1a4fd38e8792ddd0617446c52e"
+      },
+      ".debug_line": {
+        "alloc": false,
+        "bytes": 8852,
+        "sha256": "650fe03b2a11f1b04a18454bcf813cf42cbf8ca63c45f99898a5cdeb636b384f"
+      },
+      ".debug_str": {
+        "alloc": false,
+        "bytes": 28937,
+        "sha256": "bcd94668d598f88378b2f28662d01e7ac2e6240bfbc485bb4a6ca5e7eec73071"
+      },
+      ".init.data": {
+        "alloc": true,
+        "bytes": 8,
+        "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+      },
+      ".init.text": {
+        "alloc": true,
+        "bytes": 96,
+        "sha256": "fc42452fe6326e90ba273ba35cd3e24463e53f14120d2a46b746439c912a3522"
+      },
+      ".modinfo": {
+        "alloc": true,
+        "bytes": 154,
+        "sha256": "205a3aa020e369c493371db0cdeb1f5a29ba07cfd7d8dc5304f0e3c31a7ccf46"
+      },
+      ".note.gnu.build-id": {
+        "alloc": true,
+        "bytes": 36,
+        "sha256": "ff44b97b6566bf48abb0aa16eda5d06a079d281bfceeff1b55d7a6b3412aa125"
+      },
+      ".rodata": {
+        "alloc": true,
+        "bytes": 456,
+        "sha256": "4d002503bf312f9c2357660dc84676661d883cd50dac5691f3c52030cb7dda86"
+      },
+      ".text": {
+        "alloc": true,
+        "bytes": 9016,
+        "sha256": "0301aacefebbb0d4552db3bd77a3cc65eb77f3f29a4facc7d7bc393edb765a0c"
+      },
+      "__versions": {
+        "alloc": true,
+        "bytes": 4416,
+        "sha256": "a68d12d3d23b2fa1d371ada67081365fcae90786f19b20ce5f5cf650906a6245"
+      }
+    },
+    "sha256": "332b4d2291f45317837571baa0633f6a2822b778bc0f6a093c6147cdd4ced04b"
+  },
+  "core_drift": {
+    "sections": {
+      ".BTF": {
+        "alloc": false,
+        "bytes": 10314,
+        "sha256": "01764542ea299ef8814215d8da7754fd8a276ce932e03be42e627b2a38798449"
+      },
+      ".comment": {
+        "alloc": false,
+        "bytes": 184,
+        "sha256": "0d374f7e274cdc9e91834188fb5bfb3adcb3aefe9b52f67ceaf2c14178ba4d42"
+      },
+      ".data": {
+        "alloc": true,
+        "bytes": 1832,
+        "sha256": "c39f2e27aae7e1fde0d2cf58b315580e9fe26f11e22a2fdb6515b4ab41a409d1"
+      },
+      ".debug_info": {
+        "alloc": false,
+        "bytes": 376619,
+        "sha256": "e5fe2d76ca7acb2d0fbb9c5f944ef4e2324a25b1928916382b28c9bfd16179f1"
+      },
+      ".debug_line": {
+        "alloc": false,
+        "bytes": 14336,
+        "sha256": "7e2b703fb21ec5876f03a97f8abf027722df597a37dbc396c8a05e4633047293"
+      },
+      ".debug_str": {
+        "alloc": false,
+        "bytes": 21560,
+        "sha256": "ade425e8991a71ed634bbec737029828cfbb61db2dfcdc87c948880cc90ff00d"
+      },
+      ".init.data": {
+        "alloc": true,
+        "bytes": 272,
+        "sha256": "b18cbf434d212005819c2afa418087fe6fc445f327c58e3d1bf6057c885149d1"
+      },
+      ".init.text": {
+        "alloc": true,
+        "bytes": 48,
+        "sha256": "469e7a017d6f0140657a05d81b0315e84418d82e2cc8ee56e151c15da22c01a7"
+      },
+      ".modinfo": {
+        "alloc": true,
+        "bytes": 260,
+        "sha256": "d0bbd2b35bc8a39919fc0aca7af9bcf4aa41257b512121fd9a19708d98a7e2bf"
+      },
+      ".note.gnu.build-id": {
+        "alloc": true,
+        "bytes": 36,
+        "sha256": "fff4ca4aa290b300b0362e1bb2e5f4b9fc9863c616adbf6e5e430076e850d557"
+      },
+      ".rodata": {
+        "alloc": true,
+        "bytes": 3376,
+        "sha256": "cca615d542c6d044aab99c414ef9db05a20500455499b7fc21ecae2638843138"
+      },
+      ".text": {
+        "alloc": true,
+        "bytes": 22328,
+        "sha256": "7e6e6d3a4aa954a3c7420a24865f2ee215f4c6d5bc8fc38aa070cc1fd453bdd0"
+      },
+      "__versions": {
+        "alloc": true,
+        "bytes": 7744,
+        "sha256": "c023a2105976570fe5d72250860afcb68bf7c29fb6447b3abf37e8ac42a99aa4"
+      }
+    },
+    "sha256": "f0e08ac366eb3a635509ab24b7b0403758e22f70f7776f3ced162e735390b7ff"
+  },
+  "core_env": {
+    "ARCH": "MATCH",
+    "KBUILD_BUILD_HOST": "MATCH",
+    "KBUILD_BUILD_TIMESTAMP": "MATCH",
+    "KBUILD_BUILD_USER": "MATCH",
+    "KBUILD_BUILD_VERSION": "MATCH",
+    "LC_ALL": "MATCH",
+    "LLVM": "MATCH",
+    "LOCALVERSION": "MATCH",
+    "SOURCE_DATE_EPOCH": "MATCH",
+    "TZ": "MATCH"
+  },
+  "image": {
+    "bytes": 38676992,
+    "core_ikconfig_sha256": "722d5675421de350b16d76947d564610ba8ce9ffab4d98257cafc47b80456ef4",
+    "embedded_public_cert_list": {
+      "bytes": 1360,
+      "sha256": "30ae3bc2ab26331e1bbe72fdf1c3c39af94c32c08dba7613ba9765e1a165708a"
+    },
+    "gnu_build_id": "142c9d7fddb576e3cf97e5a7f009035520961664",
+    "kernel_notes": {
+      "bytes": 84,
+      "sha256": "7eae8b2422d6aa580ca6d2d8ae58bb5786a4571c9df0e3e086fac96cf79f736a"
+    },
+    "linux_banner_sha256": "0c3012ac12abc9b6fbd14c54cc082334ea79fc942576f04fee7332089a052413",
+    "one_mib_blocks_sha256": [
+      "0c1c5418b120ebd9825a878f5b341f39afcef08a4fa3678fc36adac36afbc056",
+      "88d4f6ba6d0112a7df7c3f2bbb0a428df94fd058821760a512a04844ad90e204",
+      "eca12e273f7e66b91dc5135d6de1b42e81c8fbd9881190f1e68b784e0c095545",
+      "4ff0e1d0485a4567cdb6873516d9456a7af77e44779a612260992f289803c019",
+      "9407a45ab0249ff639ed410fbd6579104694d6c635467f81166b19a9944c044b",
+      "2a8305ae449ee83beaaa00f2713481b2e5fd5a341e48a834f51832124a622378",
+      "42a7910274bce3d0c2e174a8f2347fcd88be8537af627116017bb15677adcad5",
+      "fbd4b39c0731c3dab415b2dfc2f43ed53ef17242b1dc2b18f6112582dc847d85",
+      "11df7bf0ca054d719dba3eec92efbf9eb7e5c83326b12156cf4a3b7c84f1ca81",
+      "c08b8ba7e635d5d830365121ac795ce15c26b5af0b750be76693a14f283b4945",
+      "e560eced6d570e1b41236608a9fcd63776749a8d123d804211b415e37ebc2a79",
+      "5a8d683cd36b857822d9e678166a93f3e949da67883400a709c0a9c7ca1446de",
+      "756805918a060279817499c3aaf9ed28517f53bd95b0c64b8b59bfc962b8f0c0",
+      "6d80916b9a91350092b50bd5ac153903427a95892d4f7da85c99d770bd61eae5",
+      "8861e9e0d0e1e365f3caabf6bfb877291e6ef389bdb6c526cb9d2bfa6b70bd9e",
+      "898e3d9fb8a08b9f21aa9d2296023f2dea5d27aaa0bd790a1b7bbc4e85ad4ce0",
+      "1bcc1f66168849183978677b6dc5935a06fd85e33212e50b84b79aca08b8e056",
+      "25d0d215cbab11c9f20f8af2b6a1045dad188904cf0e54d23475602f2ae4a156",
+      "bbddafe35b6ab8e1146cdd8c85000d7133a278f1e56d578dff6779957cd271bf",
+      "f2a179dabfd60154fa8b1fb566cf54cd495ce6d3e4e9238309223e900eb662c7",
+      "8a8154fc82b88bb1b9759b41a607babd3d25bfdbcf0e3a56df1e669a882570fb",
+      "9fbc7958330d8b3bd6f38478987ae1a730dc8f1640bc69a743b78ca5fad59db1",
+      "b050195d622708aed7ff98d8141a9f6ce4b5ac120895dd26e87f24e2f115d68d",
+      "3c3f050fe893962f60ce73ec020b9bd58eb850dcbad42b043830226dadefbc9c",
+      "4e7c37a761cf0e9e4faff667377a7c5da6078da84b68eeca0e65076224740c03",
+      "c6d7afa2b7d2b7f3d702ea5c73b3e6fc486f0cb208c29acdf818d36ddb4cc6a5",
+      "8a2d844eb8bb4204a71cc8b5662d54c7a17da3108ae29596029aac34a7e43e3f",
+      "05d7477385f3c708aca2af5f85ef1f1b1b1f4db2aad54fd468b338506fc6adcd",
+      "7882b7c995498430eba14fc20967e4ebdb2f8aa118e14f8647f9dcb02ca72956",
+      "0d4432b7c0e3df682d3aa8721c64c7aea0cd800597c02d8c5474fbf81202bed0",
+      "9be0d01def5fd4ebd8ca918de951c1463a38cbaf44ba3d3f9b61eb50fb67a3e5",
+      "9e0dba262e41811f61bd2e87404df31a59d2bad3c1231b3ac1f8e68be71f27f7",
+      "c496d4920dabfd8706112dd35eec3df55a8c8387119c3d5493772153ad3adbf9",
+      "d4eb73541004b71cb39a7cf576aba3e35f2723ceef1dd7087ec4283944834e40",
+      "38a2b5a601a7ede0100c5fb105cacca6bc4ae74a06b06ba88f2989573fec7360",
+      "c41d79f65ae6e16c93d48f53c85f66f118646fb6ce851c7414dfeadbfd318aa2",
+      "3ca7a6179335a374bcdf289cee2b54d2207555ca671ca29a421df2916557272c"
+    ],
+    "sha256": "d3cd1a91d32297ddc5af44631746525c5ddde13f8cd934c51b7daba8a007043a"
+  },
+  "invalid": [],
+  "kdm_control": {
+    "sections": {
+      ".comment": {
+        "alloc": false,
+        "bytes": 184,
+        "sha256": "0d374f7e274cdc9e91834188fb5bfb3adcb3aefe9b52f67ceaf2c14178ba4d42"
+      },
+      ".data": {
+        "alloc": true,
+        "bytes": 248,
+        "sha256": "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05"
+      },
+      ".debug_info": {
+        "alloc": false,
+        "bytes": 46263,
+        "sha256": "7612038b7800b42fa491bcde5e2e0323bc0f79b891057068d2ba69c5017a18ca"
+      },
+      ".debug_line": {
+        "alloc": false,
+        "bytes": 2963,
+        "sha256": "dd70587c4b344eb786fa61475fe4e8a186f16394ca089584502c2ba795bacf9c"
+      },
+      ".debug_str": {
+        "alloc": false,
+        "bytes": 12297,
+        "sha256": "7a8a2163fc4a8a95d451862242e1e9797a7b4b792cb7edc68468aaa9f2447d94"
+      },
+      ".init.data": {
+        "alloc": true,
+        "bytes": 8,
+        "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+      },
+      ".init.text": {
+        "alloc": true,
+        "bytes": 48,
+        "sha256": "469e7a017d6f0140657a05d81b0315e84418d82e2cc8ee56e151c15da22c01a7"
+      },
+      ".modinfo": {
+        "alloc": true,
+        "bytes": 289,
+        "sha256": "eb5f1b6f5b5b50f0a0edb628734dcaee20b1cd7bb5b91659a606ae12ceaeffda"
+      },
+      ".note.gnu.build-id": {
+        "alloc": true,
+        "bytes": 36,
+        "sha256": "46f6f4173f91f129406b2a1f10e37584cf0db21cba7c6f6bf0db13e0cf2cbb91"
+      },
+      ".rodata": {
+        "alloc": true,
+        "bytes": 648,
+        "sha256": "b352fabf2ea1c334e703c422474bb668dcc61b140a42abb1d1a076647651eb6f"
+      },
+      ".text": {
+        "alloc": true,
+        "bytes": 1316,
+        "sha256": "ed5e9ba3b36eea66918ff10ced1c8d92d0f84fa3a6b0fd4858d0ac14448c0ec6"
+      },
+      "__versions": {
+        "alloc": true,
+        "bytes": 1280,
+        "sha256": "8af065bc33d12cc2bb5bd7572d22a9be456bd31b2cc401115fef2b4635e09448"
+      }
+    },
+    "sha256": "f56e00110a3f821ec8bbb6b72335a8b81607326ac0bd3b9749ce21b162997a60"
+  },
+  "kdm_drift": {
+    "sections": {
+      ".comment": {
+        "alloc": false,
+        "bytes": 184,
+        "sha256": "0d374f7e274cdc9e91834188fb5bfb3adcb3aefe9b52f67ceaf2c14178ba4d42"
+      },
+      ".data": {
+        "alloc": true,
+        "bytes": 104,
+        "sha256": "fbd2bd88d464751272810017382f97250d6da1bcef7f4f3e8cd9c18a2a3fe682"
+      },
+      ".debug_info": {
+        "alloc": false,
+        "bytes": 236610,
+        "sha256": "634e5d7ceed6f69846646327e94f126c06d479deaf3af7c19ef30d63e1f66359"
+      },
+      ".debug_line": {
+        "alloc": false,
+        "bytes": 15006,
+        "sha256": "995503f1b5724adf97658e13a7841e0987dd768f08f63dfd5ac8c89d83a60c2c"
+      },
+      ".debug_str": {
+        "alloc": false,
+        "bytes": 19111,
+        "sha256": "de84453fc2dd5eeaed11afe608f5ffc29f0774c60fab3a64aee81d3aa212650b"
+      },
+      ".modinfo": {
+        "alloc": true,
+        "bytes": 238,
+        "sha256": "ee444d5e43a0a938cb309929534624494dec7f0c418bca960f48307b11951f23"
+      },
+      ".note.gnu.build-id": {
+        "alloc": true,
+        "bytes": 36,
+        "sha256": "b97171fcba2619db7a5e12d7dea98a137fab88e5610faf67a5eee582f69decbd"
+      },
+      ".rodata": {
+        "alloc": true,
+        "bytes": 11288,
+        "sha256": "14daa92d72186f11fb88aa615a25230f446d5308d6c0feb90ecfc031a1170ca2"
+      },
+      ".text": {
+        "alloc": true,
+        "bytes": 37240,
+        "sha256": "e3a5bb13a9be994536b88ebf563ba195f51b3584495d70ae382f3103cd84971d"
+      },
+      "__versions": {
+        "alloc": true,
+        "bytes": 4992,
+        "sha256": "f1119d7829b894b57a1ffa2f597146e7a2df98fb290e536357516d5a2e69a026"
+      }
+    },
+    "sha256": "d6e21f7ecdbc7806a47a3f9f03dcc96b23a10f1912e62ca7da98e2d24cb72f2e"
+  },
+  "missing": [],
+  "schema": "rodin-full166-fingerprints/v1",
+  "scope": "forensic comparison only; no admission or physical test",
+  "status": "COLLECTED",
+  "tool_bazel": "d93508529d41136065c7b1e5ff555fbfb9d18fd00e768886f2fc7dfb53b05b43",
+  "tool_clang": "dc739fc44bb889146bd47732912cad457200af7de7c2fb5a7509b7a9974d6d67",
+  "tool_ld.lld": "27fdf99341929eab1f615a3172169b8dadd117b76a05b0abfa0a21873d1626a0",
+  "tool_llvm-objcopy": "3dd6467f1cee466c7c5dc3de2038001bde68816323bcbe2ac0f003fc8fbd402c",
+  "tool_llvm-strip": "3dd6467f1cee466c7c5dc3de2038001bde68816323bcbe2ac0f003fc8fbd402c",
+  "tool_pahole": "c70a0701228ef79fe6624b5ae5ea8a6199c4b0ec271eff51581f483a1594468f",
+  "vendor_config": "56a80ff9461cd50c04a64c2927e84928940b4ba585a9a3394dafa76c2ccfb698",
+  "vendor_control": {
+    "sections": {
+      ".comment": {
+        "alloc": false,
+        "bytes": 184,
+        "sha256": "0d374f7e274cdc9e91834188fb5bfb3adcb3aefe9b52f67ceaf2c14178ba4d42"
+      },
+      ".debug_info": {
+        "alloc": false,
+        "bytes": 47089,
+        "sha256": "e4369c409aba5f6f5aa883d9b2c5a7120b2a5dffbcc189c37102464070b214e8"
+      },
+      ".debug_line": {
+        "alloc": false,
+        "bytes": 3301,
+        "sha256": "b6537885e5eeacbd3388c845272f29aa74715364c5ac1d0e918b6bd5b559dd0f"
+      },
+      ".debug_str": {
+        "alloc": false,
+        "bytes": 12576,
+        "sha256": "3d532ded89fca085218db71d440ff26c45044777c97827d4116081db19c22441"
+      },
+      ".init.data": {
+        "alloc": true,
+        "bytes": 8,
+        "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+      },
+      ".modinfo": {
+        "alloc": true,
+        "bytes": 207,
+        "sha256": "7ce0dcc3e34946b3c66894e38ee08ed15d9c242a6e1889d9069fc990a310606d"
+      },
+      ".note.gnu.build-id": {
+        "alloc": true,
+        "bytes": 36,
+        "sha256": "5ce42c3af64b39341af81a99b35ea1c0c99bf29fb95edaf6c8ed1d3579107169"
+      },
+      ".rodata": {
+        "alloc": true,
+        "bytes": 968,
+        "sha256": "69cf71c4b24b81f8526278d390316fffb8e40bc55e2134affe83aac519de7952"
+      },
+      ".text": {
+        "alloc": true,
+        "bytes": 1448,
+        "sha256": "9de7efd55942b135134a78546eaaacbf5c275f93b57308b1ef44d078548e845e"
+      },
+      "__versions": {
+        "alloc": true,
+        "bytes": 1472,
+        "sha256": "1f285e1b4a0d09af6fc502f7e656707f8fa9f521a64fd8c15bbc822e25b12b7e"
+      }
+    },
+    "sha256": "909a51b99c45b41625bb70b65ce42eefbe2095b1ecbd32c2d4893d636ee4e16b"
+  },
+  "vendor_drift": {
+    "sections": {
+      ".comment": {
+        "alloc": false,
+        "bytes": 184,
+        "sha256": "0d374f7e274cdc9e91834188fb5bfb3adcb3aefe9b52f67ceaf2c14178ba4d42"
+      },
+      ".data": {
+        "alloc": true,
+        "bytes": 7969,
+        "sha256": "21a187831dd22f993e1ed7915036413332c80e6fd2ee2749f81092235509eb94"
+      },
+      ".debug_info": {
+        "alloc": false,
+        "bytes": 1243609,
+        "sha256": "a602b108ae82b309a44a313a65ec6e6f09f521f9f6a6175ff70bd25be155f836"
+      },
+      ".debug_line": {
+        "alloc": false,
+        "bytes": 63009,
+        "sha256": "5bc951e9f5c17a4cd98c145c00907931baa05ae5a90528feb454a7a7be6c1021"
+      },
+      ".debug_str": {
+        "alloc": false,
+        "bytes": 47245,
+        "sha256": "1ff4ab446701e684018ab356547d6cacdfa13c06ce302522fd345d10d03dddb1"
+      },
+      ".init.data": {
+        "alloc": true,
+        "bytes": 8,
+        "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+      },
+      ".init.text": {
+        "alloc": true,
+        "bytes": 1064,
+        "sha256": "821a45fff23d97ea2bca908f1dd8a5c92dbbea32f381c2d2ac2e51cb47cf6df2"
+      },
+      ".modinfo": {
+        "alloc": true,
+        "bytes": 396,
+        "sha256": "53156806917bafbcdd7770139cf12217d6fd6acf2416cae50d68572b49a5738c"
+      },
+      ".note.gnu.build-id": {
+        "alloc": true,
+        "bytes": 36,
+        "sha256": "a31dfa37d92523cc80e49a46ae71e03d1d9711d506081651a62dabe99fd0e24a"
+      },
+      ".rodata": {
+        "alloc": true,
+        "bytes": 91871,
+        "sha256": "1db6645a0ca7aa76df5188a317be96f2816ab52de754d177a562d0f1f4497cf8"
+      },
+      ".text": {
+        "alloc": true,
+        "bytes": 220052,
+        "sha256": "f0e10100817928249eec53f2bd2261af717baa0477b0860b83248cb10bd16479"
+      },
+      "__versions": {
+        "alloc": true,
+        "bytes": 14592,
+        "sha256": "06541bd0e6c2950503da1c6a781ba2b0b805720c1187159ee0e2ee6c015bbe0f"
+      }
+    },
+    "sha256": "bb9394881306995ff1fedb25aab76b572aa7cdb33daea42847e13714aa503fbe"
+  },
+  "vendor_env": {
+    "ARCH": "MATCH",
+    "KBUILD_BUILD_HOST": "MATCH",
+    "KBUILD_BUILD_TIMESTAMP": "MATCH",
+    "KBUILD_BUILD_USER": "MATCH",
+    "KBUILD_BUILD_VERSION": "MATCH",
+    "LC_ALL": "MATCH",
+    "LLVM": "MATCH",
+    "LOCALVERSION": "MATCH",
+    "SOURCE_DATE_EPOCH": "MATCH",
+    "TZ": "MATCH"
+  },
+  "vmlinux": {
+    "sections": {
+      ".BTF": {
+        "alloc": true,
+        "bytes": 6271068,
+        "sha256": "42747b7c240ab312643be025ef8e9a3b7e73e5fb2a19d7a64479a82896c99d8b"
+      },
+      ".BTF_ids": {
+        "alloc": true,
+        "bytes": 2804,
+        "sha256": "a18627ddf43d930dfbeafb33f2e2321a1a7d360f384c9e6dd0ea5c0cc6a818f2"
+      },
+      ".comment": {
+        "alloc": false,
+        "bytes": 203,
+        "sha256": "35eee2e7afb31a16632e4906ad89462ffbe0f4f9b1ab8d816be28f0a3c1fc2b3"
+      },
+      ".data": {
+        "alloc": true,
+        "bytes": 2006568,
+        "sha256": "c78533053bc1c81f4a250189b28d1328480a452994b9905710e2ed68645b50a3"
+      },
+      ".data..percpu": {
+        "alloc": true,
+        "bytes": 88936,
+        "sha256": "8ab1c0bbfb3e3c13314466e164aaf3accb9f96d5848def69fad67cd39226360d"
+      },
+      ".debug_info": {
+        "alloc": false,
+        "bytes": 169400122,
+        "sha256": "f36fb194b82d355d7b68f820852146d4c7cccfd56ea6b3d057831aa3930cd0ee"
+      },
+      ".debug_line": {
+        "alloc": false,
+        "bytes": 7155080,
+        "sha256": "e4caa518f78abc795774923d1e58aea8d05c8fb7d38bdb9871b6b7e77a92c199"
+      },
+      ".debug_str": {
+        "alloc": false,
+        "bytes": 1953623,
+        "sha256": "c90f87305da2be97f6ba5e65a830186da333c4eb58a3cf5068262afa4039b26c"
+      },
+      ".head.text": {
+        "alloc": true,
+        "bytes": 65536,
+        "sha256": "916c4c182786ca975573558be21eff9754a6b72469e5c6023067505490dee7b5"
+      },
+      ".init.data": {
+        "alloc": true,
+        "bytes": 132944,
+        "sha256": "af301de99de2306985da591f9aee18921612a5de8584921ac0e8580c2456a083"
+      },
+      ".init.text": {
+        "alloc": true,
+        "bytes": 437988,
+        "sha256": "94376068429f7b16c6f21b14cedb2468fdeb9a19dab567f2c6ccd961cec22b90"
+      },
+      ".notes": {
+        "alloc": true,
+        "bytes": 84,
+        "sha256": "7eae8b2422d6aa580ca6d2d8ae58bb5786a4571c9df0e3e086fac96cf79f736a"
+      },
+      ".rodata": {
+        "alloc": true,
+        "bytes": 6230418,
+        "sha256": "871b2ae8f3dda46a4c9002e73b181125e5a0ea56e4942c0b7caffe9db34b928c"
+      },
+      ".text": {
+        "alloc": true,
+        "bytes": 18092032,
+        "sha256": "84736fbb276a6e7e49d4cfbe7728dba4d77b1edd8f4c2ccd82d035cfd876a055"
+      }
+    },
+    "sha256": "22e6ea748e5b5026cb69d6ba35d255c8503c16e93885ed72f413a0b6d7cbbb21"
+  }
+}
