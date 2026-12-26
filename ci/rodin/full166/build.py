@@ -4,7 +4,7 @@
 Independent from ci/rodin/build.py (the .143 profile and its gates are untouched).
 No GitHub Actions dependency. Build-only: never touches a phone or a partition.
 """
-import argparse, hashlib, json, os, shutil, subprocess, sys, time
+import argparse, hashlib, json, os, shutil, subprocess, sys, tempfile, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -237,11 +237,18 @@ def verify(a):
     from symvers_full166 import input_paths, union
     import locale
     lock = "reference/full-symvers-inputs.list"
+    dest = Path(a.workspace).resolve().parent / "Module.symvers.union"
     try:
+        # A reused workspace must not publish the previous run's catalogue if
+        # this attempt fails. Recreate the receipt without following an old
+        # destination symlink or exposing a partial file on a write error.
+        dest.unlink(missing_ok=True)
         paths = input_paths((HERE / lock).read_bytes(), pins()["inputs_sha256"][lock])
         data, rep["symvers_catalogue"] = union(b.parent, paths)
-        dest = Path(a.workspace).resolve().parent / "Module.symvers.union"
-        dest.write_bytes(data)
+        with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".full166-symvers-") as td:
+            candidate = Path(td) / dest.name
+            candidate.write_bytes(data)
+            candidate.replace(dest)
         rep["Module.symvers.union"] = hashlib.sha256(data).hexdigest()
         layout = [line.split(b"\t", 1)[0].decode("ascii") for line in data.splitlines()
                   if line.split(b"\t")[1] == b"module_layout"]

@@ -94,6 +94,26 @@ class Full166(unittest.TestCase):
             with self.assertRaises(locale.Error):
                 sv.union(self.out, self.inputs)
 
+    def test_reused_workspace_only_exposes_current_catalogue(self):
+        dest = self.base / "Module.symvers.union"
+        archived = self.base / "previous-catalogue"
+        archived.write_bytes(b"old run")
+        dest.symlink_to(archived)
+        args = types.SimpleNamespace(workspace=self.ws)
+        with contextlib.redirect_stdout(io.StringIO()):
+            build.verify(args)
+            self.assertEqual(archived.read_bytes(), b"old run")
+            self.assertFalse(dest.is_symlink())
+            receipt = json.loads((self.base / "verify.json").read_bytes())
+            self.assertEqual(sha(dest.read_bytes()), receipt["Module.symvers.union"])
+            (self.out / self.inputs[2]).unlink()  # even a required empty table
+            self.assertEqual(build.verify(args), 1)
+        receipt = json.loads((self.base / "verify.json").read_bytes())
+        self.assertIn("symvers_error", receipt)
+        self.assertNotIn("Module.symvers.union", receipt)
+        self.assertFalse(receipt["gate"]["Module.symvers.union_equal_prerelease"])
+        self.assertFalse(dest.exists())
+
     def test_real_verify_does_not_excuse_changed_image(self):
         b = build.bin_dir(types.SimpleNamespace(workspace=self.ws))
         k = b / "mgk_64_k66_kernel_aarch64.user"
