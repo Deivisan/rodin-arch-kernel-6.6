@@ -952,4 +952,15 @@ config CHARGER_QCOM_SMB2
 	  adds support for the SMB2 switch mode battery charger found
 	  in PMI8998 and related PMICs.
 
+config BATTERY_MT6363_READONLY
+	tristate "MT6363 AUXADC read-only battery observer"
+	depends on IIO && OF
+	help
+	  Read-only power_supply observer fed by MT6363 AUXADC IIO
+	  channels (BATADC voltage, optional NTC temperature from
+	  BAT_TEMP/VTREF with a measured DT ratio table). Performs no
+	  I2C or SPMI writes and never touches the fuel gauge.
+
+	  If unsure, say N.
+
 endif # POWER_SUPPLY
