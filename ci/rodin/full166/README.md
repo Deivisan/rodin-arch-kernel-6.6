@@ -237,6 +237,10 @@ O step de diagnóstico independente, inclusive se uma fase falhar, grava
 referência pinada, revisão/run/versão-imagem do runner (allowlist) e resumo
 de tamanho/trailer de amostras KO. PARTIAL não é aprovação; a falha do
 step de compilação/verify continua determinando o resultado do job.
+O inventário de marcador só é COLLECTED com os três grupos nas contagens
+esperadas, seis amostras presentes e cabeçalhos ELF AArch64 válidos.
+Staging redirecionado, arquivos inválidos ou amostras faltantes não são
+tratados como evidência de paridade. Esse resumo não valida a assinatura.
 
 Na bancada, no staging que produziu a pré-release e os 1.012 KOs do
 inventário histórico, **nenhum** arquivo termina no marcador

@@ -2,6 +2,7 @@
 import json
 import tempfile
 import unittest
+import struct
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -24,6 +25,12 @@ class DiagnosticReceipt(unittest.TestCase):
         p.write_bytes(raw)
         return p
 
+    def elf(self, marker=False):
+        hdr = bytearray(64)
+        hdr[:7] = b"\x7fELF\x02\x01\x01"
+        struct.pack_into("<HH", hdr, 16, 1, 183)
+        return bytes(hdr) + b"x"*36 + (dr.MAGIC if marker else b"")
+
     def test_runner_metadata_is_allowlisted(self):
         env = {"GITHUB_SHA": "1" * 40, "GITHUB_RUN_ID": "51890376263",
                "GITHUB_RUN_ATTEMPT": "1", "RUNNER_ARCH": "X64",
@@ -36,8 +43,8 @@ class DiagnosticReceipt(unittest.TestCase):
         self.assertNotIn("private", json.dumps(got))
 
     def test_group_counts_samples_and_unreadable_symlink(self):
-        self.add(fp.SAMPLES["core_drift"], b"x" * 100)
-        self.add(fp.SAMPLES["kdm_control"], b"x" * 100 + dr.MAGIC)
+        self.add(fp.SAMPLES["core_drift"], self.elf())
+        self.add(fp.SAMPLES["kdm_control"], self.elf(marker=True))
         external = self.ws / "outside"
         external.write_bytes(b"x" * 30 + dr.MAGIC)
         link = self.root / fp.SAMPLES["vendor_drift"]
@@ -52,6 +59,47 @@ class DiagnosticReceipt(unittest.TestCase):
         self.assertEqual(got["samples"]["kdm_control"]["signature_marker"], True)
         self.assertIsNone(got["samples"]["vendor_drift"])
         self.assertNotIn("outside", json.dumps(got))
+
+    def test_redirected_staging_root_is_unavailable(self):
+        outside = self.ws / "outside"
+        outside.mkdir(parents=True)
+        p = outside / fp.SAMPLES["core_drift"]
+        p.parent.mkdir(parents=True)
+        p.write_bytes(self.elf(marker=True))
+        self.root.parent.mkdir(parents=True)
+        self.root.symlink_to(outside, target_is_directory=True)
+        got = dr.module_summary(self.ws)
+        self.assertEqual(got["status"], "UNAVAILABLE")
+        self.assertTrue(all(row is None for row in got["samples"].values()))
+
+    def test_looping_output_paths_are_partial_not_fatal(self):
+        self.root.parent.mkdir(parents=True)
+        self.root.symlink_to(self.root.name, target_is_directory=True)
+        got = dr.collect(self.ws, {})
+        self.assertEqual(got["module_signature_markers"]["status"], "UNAVAILABLE")
+        self.assertEqual(got["fingerprints"]["status"], "PARTIAL")
+        self.assertTrue(all(got["fingerprints"]["compared_to_historical"]["ko_files_match_reference"][k]
+                            is None for k in fp.SAMPLES))
+
+    def test_collected_requires_group_inventory_and_all_samples(self):
+        for rel in fp.SAMPLES.values():
+            self.add(rel, self.elf())
+        with patch.object(dr, "EXPECTED_GROUPS", {"core": 3, "kdm": 1, "vendor": 2, "other": 0}):
+            self.assertEqual(dr.module_summary(self.ws)["status"], "PARTIAL")
+        with patch.object(dr, "EXPECTED_GROUPS", {"core": 2, "kdm": 2, "vendor": 2, "other": 0}):
+            self.assertEqual(dr.module_summary(self.ws)["status"], "COLLECTED")
+            (self.root / fp.SAMPLES["core_drift"]).unlink()
+            self.add("kernel/replacement.ko", self.elf())
+            got = dr.module_summary(self.ws)
+            self.assertEqual(got["status"], "PARTIAL")
+            self.assertIsNone(got["samples"]["core_drift"])
+
+    def test_non_elf_not_admitted_as_unsigned_module(self):
+        self.add(fp.SAMPLES["core_drift"], b"not an ELF file" * 20)
+        got = dr.module_summary(self.ws)
+        self.assertIsNone(got["samples"]["core_drift"])
+        self.assertEqual(got["groups"]["core"]["unreadable"], 1)
+        self.assertEqual(got["groups"]["core"]["marker_absent"], 0)
 
     def test_missing_workspace_still_has_forensic_receipt(self):
         got = dr.collect(self.ws, {})

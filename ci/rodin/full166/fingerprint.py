@@ -219,7 +219,9 @@ def collect(ws):
                 missing.append(key)
         except FileNotFoundError:
             missing.append(key)
-        except (OSError, ValueError, struct.error):
+        # Path.resolve(strict=True) reports a symlink loop as RuntimeError
+        # on older Python runners (rather than OSError).
+        except (OSError, ValueError, RuntimeError, struct.error):
             invalid.append(key)
     result.update(schema="rodin-full166-fingerprints/v1", missing=missing, invalid=invalid,
                   status="PARTIAL" if missing or invalid else "COLLECTED",
