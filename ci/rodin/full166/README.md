@@ -1,0 +1,139 @@
+# ci/rodin/full166 — receita reproduzível do kernel 6.6.166-full
+
+Perfil independente do `ci/rodin/` (.143). Não altera `build.py`, pins,
+locks nem workflows existentes. Somente build: nada aqui acessa o aparelho,
+partições ou carrega módulos. A prerelease
+`kernel-6.6.166-full-nao-testado` é **NÃO TESTADA** em hardware.
+
+## Proveniência das fontes (commit 0e0e6f04feef8ffa96e79326b1dbb5fafdce1308)
+
+Commit snapshot sobre 1eb32f7a5 (a arch-lts-6.6.143 e um snapshot esmagado). A arvore e identica a do commit local de historico completo 740722d3b1ef594f83707fa9b0d8177d36e18bcc (tree b906d3cd608c27ae9ab1fb5ed41806752f2ef106).
+
+- Workspace que produziu o Image `d3cd1a91d32297ddc5af44631746525c5ddde13f8cd934c51b7daba8a007043a`:
+  `/home/deivi/rodin-kbuild-6.6.166-vt/src` (o `build-full.sh` da full roda
+  dentro do workspace VT; a saída Bazel `bazel-bin/.../Image` tem o mesmo
+  SHA-256 do artefato publicado).
+- `kernel-6.6`: HEAD `ce8cbe063d5c0b79de347f5d7bfc98e231a11075`
+  (`exp/6.6.166-psci`) + alterações não commitadas, gravadas byte a byte
+  no commit de fontes.
+- Histórico: `68b08e62b5` (Rodin .143, inclui o fix de bootconfig
+  `5715ce32b`, RDN-XBC) + merge `4f2cb1f303` do AOSP
+  android15-6.6-lts `560b5a4e0cc5` + `8ef48ee1b9`
+  (EXPORT_SYMBOL_GPL(shmem_file)) + `e3edf22a57` (l3-pre-notifier) +
+  `05d4c5d646`/`ce8cbe063d` (PSCI reject cooldown default-on,
+  `rodin.psci_reject_backoff=`).
+- `c55647abb` traz `ci/rodin/` e `.github/workflows/` de
+  `arch-lts-6.6.143` (`1eb32f7a5`) sem mudanças.
+- Distinção: VT/VKMS = Image `857815b5...`; v2 = Image `2e8451ae...`;
+  full = Image `d3cd1a91...`. v2 e a árvore full diferem só em
+  `rodin-arch.config` (kernel-6.6 e cópia em kdm) e `mgk_64.bzl`.
+
+## Manifesto
+
+`source-lock.xml`: os mesmos 37 projetos do lock .143, todos com SHA de
+40 caracteres e remotos HTTPS públicos. Única diferença: `kernel-6.6`
+aponta para o commit de fontes acima (não para o commit desta receita).
+Auditoria contra o workspace usado: 35 projetos no SHA do lock e limpos;
+`kernel-6.6` em `ce8cbe063d` + 7 deltas locais (commitados aqui);
+`kernel_device_modules-6.6` em `0f188d1b85` + 8 deltas locais (patches
+abaixo). `vendor/mediatek/kernel_modules` em `90d0aeb855`, sem delta.
+
+`build/kernel`, `build/bazel_mgk_rules`, `build/bazel_common_rules` e
+`tools/mkbootimg` do workspace VT são cópias sem metadados git próprios
+(links `.git` do repo quebrados), mas o conteúdo é idêntico ao de
+`~/Projetos/rodin-build`, cujos HEADs batem com o lock.
+
+## Patches ordenados (kernel_device_modules-6.6)
+
+| Ordem | Arquivo | SHA-256 |
+|---|---|---|
+| 1 | patches/0001-kdm-build.config.rodin-overlays.patch | bd029203680f21a4d5009b15fcb32884b208bafb20ecbcd73c392bf1dcaf7fb8 |
+| 2 | patches/0002-kdm-rodin.config-ffuoff-ksu-dev1.patch | 463faa4b4474f9ca69ed22144c710d6af1e199e842135024a4ce6089aa2d43fc |
+| 3 | patches/0003-kdm-rodin-driver-deltas.patch | 2d341aa826c6634f11201b720a9ba7d1272c60a476ee740887f5918ec86089e5 |
+| 4 | patches/0004-kdm-kleaf-mgk_64-module-outs.patch | e4a77b8aabc8be428b082e0d19119a0a39adac4b8ba926b2258e87e4525fc2c4 |
+| cópia | patches/kdm-rodin-arch.config.overlay-copy | dedc6aef85cb4a7447530a0bb50d082de2e07b19280055c4070c4bebf77acdd1 |
+
+Aplicar os quatro sobre `0f188d1b85` e copiar o overlay reproduz o
+`kernel_device_modules-6.6` do workspace byte a byte (verificado).
+
+A cópia `kernel_device_modules-6.6/kernel/configs/rodin-arch.config` do
+workspace é a versão pré-BT (estado intermediário preservado). O fragmento
+efetivo é `--defconfig_fragment=//kernel-6.6:kernel/configs/rodin-arch.config`
+(SHA-256 f96e53b9...), que contém BT_BNEP/HCIVHCI e a paridade desktop; a
+.config gerada é idêntica à publicada. A receita mantém a cópia antiga
+para reproduzir exatamente a árvore usada.
+
+`vendor-baseline.patch` do perfil .143 NÃO é aplicado: ele removeria o
+argumento `reply_len` de `bsg_setup_queue()` em
+`drivers/ufs/mi_ufs/core/mi_ufs_bsg.c`. Na full o argumento está presente.
+
+## Comando local
+
+```bash
+git clone --branch arch-lts-6.6.166-full https://github.com/Deivisan/rodin-arch-kernel-6.6.git recipe
+cd recipe
+R=$PWD/ci/rodin/full166
+W=$PWD/../full166-ws/src          # diretório limpo, fora do clone
+JOBS=4 python3 -B $R/build.py preflight --workspace $W
+JOBS=4 python3 -B $R/build.py sync      --workspace $W
+JOBS=4 python3 -B $R/build.py _config   --workspace $W
+JOBS=4 python3 -B $R/build.py core      --workspace $W
+JOBS=4 python3 -B $R/build.py vendor    --workspace $W
+JOBS=4 python3 -B $R/build.py verify    --workspace $W
+```
+
+`JOBS` (ou `--jobs`) é configurável; padrão 4 (Codex Cloud, 4 CPUs/32 GiB).
+No DeiviHome use `JOBS=12 --cap12` e nunca passe de 12, com um build pesado
+por vez. Saída Bazel e cache ficam ao lado do workspace
+(`kleaf-out`, `kleaf-bazel-cache`; `--out`/`--cache` para mudar).
+
+Fases:
+- `preflight`: 37 projetos pinados, hashes dos insumos, espaço (>= 30 GiB).
+- `sync`: fetch raso de cada SHA, linkfiles do manifesto, patches em ordem.
+- `_config`: alvo `mgk_64_k66.user_config`; compara a .config gerada com
+  `reference/config.txt` (publicada) e confere `-rodin-arch1`, KSU off,
+  MODVERSIONS, VT, DRM_VKMS, BT_BNEP, BT_HCIVHCI.
+- `core`: `mgk_64_k66_kernel_aarch64.user`.
+- `vendor`: `mgk_64_k66_customer_modules_install.user` (núcleo + módulos
+  externos + staging).
+- `verify`: SHA-256 de Image, .config, vmlinux.symvers, Module.symvers,
+  inventário dos módulos do staging (esperado 1012), união de
+  Module.symvers e `module_layout`. Sempre registra `physical_test: NOT_TESTED`.
+
+Flags Bazel (iguais às do build original, exceto jobs):
+`--batch --make_jobs=J --jobs=J --experimental_writable_outputs --noenable_bzlmod --nogzip_is_pigz --repository_disable_download --repo_manifest=<ws>:<source-lock.xml> --//build/bazel_mgk_rules:kernel_version=6.6 --lto=thin --show_timestamps --defconfig_fragment=//kernel-6.6:kernel/configs/rodin-arch.config`.
+Ambiente: `KBUILD_BUILD_JOBS=J`, `MAKEFLAGS=-jJ`, `OUT_DIR`,
+`DEVICE_MODULES_DIR=kernel_device_modules-6.6`, `GIT_CONFIG_GLOBAL=/dev/null`.
+A versão gravada na Image é `#1 SMP PREEMPT Thu Jan  1 00:00:00 UTC 1970`
+(kleaf@build-host), portanto timestamp fixo.
+
+Toolchain: Android clang 18.0.0 r510928 (sha256 dc739fc4...), ld.lld
+(27fdf993...), Bazel 7.1.1 (d9350852...), ThinLTO. Overlays:
+`DEFCONFIG_OVERLAYS="rodin.config rodin-arch.config"`.
+
+## Hosts indispensáveis
+
+- `github.com`: Deivisan/rodin-arch-kernel-6.6, Eron-Evan/android_kernel_device_modules-6.6,
+  Eron-Evan/android_vendor_mediatek_kernel_modules, LineageOS/android_kernel_build_bazel_mgk_rules.
+- `android.googlesource.com`: os outros 32 projetos (build/kernel, prebuilts
+  incluindo clang r510928, external/*, kernel/configs, common-modules/*).
+  Se esse host responder 403 no ambiente de nuvem, não há espelho autorizado
+  já publicado com os mesmos objetos; é preciso liberar o host ou fornecer
+  um espelho que sirva exatamente os SHAs do manifesto.
+
+## Empacotamento (documentação; não acessa partição)
+
+- Módulos: staging `bazel-bin/kernel_device_modules-6.6/mgk_64_k66_customer_modules_install.user/staging/lib/modules/6.6.166-android15-8-maybe-dirty-rodin-arch1`
+  (1012 .ko: 175 kernel/, 719 extra/kernel_device_modules-6.6, 118 extra/vendor),
+  empacotado em `modules-6.6.166-full.tar.zst`.
+- `Module.symvers` publicado = união do Module.symvers do kernel e dos
+  módulos externos (primeira ocorrência de cada símbolo).
+- boot.img: header v4, kernel comprimido com zopfli, ramdisk vazio, AVB
+  Algorithm NONE, imagem de 64 MiB. A cmdline de boot inclui
+  `rodin.psci_reject_backoff=1` (o cooldown já é default-on no código).
+
+## Estado da validação
+
+Ver o recibo na descrição do commit da receita / relatório. Igualdade
+binária, ABI e teste físico são coisas separadas; nenhum teste físico foi
+feito.

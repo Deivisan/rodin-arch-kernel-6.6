@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Rodin 6.6.166-full local recipe: preflight, sync, _config, core, vendor, verify.
+
+Independent from ci/rodin/build.py (the .143 profile and its gates are untouched).
+No GitHub Actions dependency. Build-only: never touches a phone or a partition.
+"""
+import argparse, hashlib, json, os, shutil, subprocess, sys, time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+KDM = "kernel_device_modules-6.6"
+CORE_TARGET = "//kernel_device_modules-6.6:mgk_64_k66_kernel_aarch64.user"
+CONFIG_TARGET = "//kernel_device_modules-6.6:mgk_64_k66.user_config"
+VENDOR_TARGET = "//kernel_device_modules-6.6:mgk_64_k66_customer_modules_install.user"
+PATCHES = [
+    "0001-kdm-build.config.rodin-overlays.patch",
+    "0002-kdm-rodin.config-ffuoff-ksu-dev1.patch",
+    "0003-kdm-rodin-driver-deltas.patch",
+    "0004-kdm-kleaf-mgk_64-module-outs.patch",
+]
+OVERLAY_COPY = "kdm-rodin-arch.config.overlay-copy"
+RELEASE = "6.6.166-android15-8-maybe-dirty-rodin-arch1"
+
+
+def sha(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def run(cmd, cwd=None, env=None, log=None, check=True):
+    print("+", " ".join(map(str, cmd)), flush=True)
+    if log:
+        with open(log, "ab") as lf:
+            rc = subprocess.run(cmd, cwd=cwd, env=env, stdout=lf, stderr=subprocess.STDOUT).returncode
+    else:
+        rc = subprocess.run(cmd, cwd=cwd, env=env).returncode
+    if check and rc:
+        raise SystemExit(f"command failed rc={rc}: {cmd}")
+    return rc
+
+
+def pins():
+    return json.loads((HERE / "pins.json").read_text())
+
+
+def projects():
+    root = ET.parse(HERE / "source-lock.xml").getroot()
+    remotes = {r.get("name"): r.get("fetch") for r in root.findall("remote")}
+    out = []
+    for p in root.findall("project"):
+        rev = p.get("revision")
+        if len(rev) != 40:
+            raise SystemExit("unpinned revision: " + p.get("path"))
+        links = [(l.get("src"), l.get("dest")) for l in p.findall("linkfile")]
+        out.append(dict(path=p.get("path"), url=remotes[p.get("remote")] + p.get("name"),
+                        rev=rev, links=links))
+    return out
+
+
+def free_gib(path):
+    p = Path(path)
+    while not p.exists():
+        p = p.parent
+    return shutil.disk_usage(p).free / (1 << 30)
+
+
+def preflight(a):
+    ok = True
+    ps = projects()
+    print(f"projects={len(ps)}")
+    for f, want in pins()["inputs_sha256"].items():
+        got = sha(HERE / f)
+        print(f"{'OK ' if got == want else 'BAD'} {f} {got}")
+        ok &= got == want
+    for tool in ("git", "python3", "bash"):
+        if not shutil.which(tool):
+            print("MISSING", tool); ok = False
+    g = free_gib(a.workspace)
+    print(f"free_gib={g:.1f} (need >= {pins()['preflight_gib']})")
+    ok &= g >= pins()["preflight_gib"]
+    print(f"jobs={a.jobs}")
+    print("PREFLIGHT", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
+def sync(a):
+    ws = Path(a.workspace).resolve()
+    ws.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    for p in projects():
+        d = ws / p["path"]
+        if (d / ".git").exists() and subprocess.run(
+                ["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() == p["rev"]:
+            print("have", p["path"])
+        else:
+            if d.exists():
+                shutil.rmtree(d)
+            d.mkdir(parents=True)
+            run(["git", "init", "-q", str(d)])
+            run(["git", "-C", str(d), "remote", "add", "origin", p["url"]])
+            run(["git", "-C", str(d), "fetch", "-q", "--depth", "1", "origin", p["rev"]])
+            run(["git", "-C", str(d), "checkout", "-q", "--detach", "FETCH_HEAD"])
+        head = subprocess.run(["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        if head != p["rev"]:
+            raise SystemExit(f"HEAD mismatch {p['path']}: {head} != {p['rev']}")
+        for src, dest in p["links"]:
+            dst = ws / dest
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if dst.is_symlink() or dst.exists():
+                dst.unlink()
+            dst.symlink_to(os.path.relpath(d / src, dst.parent))
+    # tools/bazel linkfile from build/kernel
+    tb = ws / "tools/bazel"
+    tb.parent.mkdir(parents=True, exist_ok=True)
+    if not tb.exists():
+        tb.symlink_to("../build/kernel/kleaf/bazel.sh")
+    # ordered vendor/Kleaf patches, hash-checked, idempotent
+    kdm = ws / KDM
+    for name in PATCHES:
+        pf = HERE / "patches" / name
+        if sha(pf) != pins()["inputs_sha256"]["patches/" + name]:
+            raise SystemExit("patch hash mismatch " + name)
+        if subprocess.run(["git", "-C", str(kdm), "apply", "--reverse", "--check", str(pf)],
+                          capture_output=True).returncode == 0:
+            print("already applied", name); continue
+        run(["git", "-C", str(kdm), "apply", str(pf)])
+    oc = HERE / "patches" / OVERLAY_COPY
+    if sha(oc) != pins()["inputs_sha256"]["patches/" + OVERLAY_COPY]:
+        raise SystemExit("overlay copy hash mismatch")
+    shutil.copyfile(oc, kdm / "kernel/configs/rodin-arch.config")
+    print(f"SYNC done in {time.time() - t0:.1f}s")
+    return 0
+
+
+def bazel(a, target, phase):
+    ws = Path(a.workspace).resolve()
+    jobs = min(a.jobs, 12) if a.cap12 else a.jobs
+    out = Path(a.out).resolve() if a.out else ws.parent / "kleaf-out"
+    cache = Path(a.cache).resolve() if a.cache else ws.parent / "kleaf-bazel-cache"
+    logs = ws.parent / "logs"; logs.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    for k in ("GH_TOKEN", "GITHUB_TOKEN", "SSH_AUTH_SOCK"):
+        env.pop(k, None)
+    env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+               KBUILD_BUILD_JOBS=str(jobs), MAKEFLAGS=f"-j{jobs}",
+               OUT_DIR=str(out), DEVICE_MODULES_DIR=KDM)
+    cmd = ["nice", "-n", "10", "tools/bazel", "--batch",
+           f"--output_user_root={cache}", f"--output_base={cache}/output_base-full166",
+           f"--output_root={out}", "build", f"--make_jobs={jobs}", f"--jobs={jobs}",
+           "--experimental_writable_outputs", "--noenable_bzlmod", "--nogzip_is_pigz",
+           "--repository_disable_download",
+           f"--repo_manifest={ws}:{HERE / 'source-lock.xml'}",
+           "--//build/bazel_mgk_rules:kernel_version=6.6", "--lto=thin", "--show_timestamps",
+           "--defconfig_fragment=//kernel-6.6:kernel/configs/rodin-arch.config", target]
+    log = logs / f"{phase}.log"
+    t0 = time.time()
+    rc = run(cmd, cwd=ws, env=env, log=log, check=False)
+    dt = time.time() - t0
+    with open(logs / "timings.tsv", "a") as f:
+        f.write(f"{phase}\t{target}\trc={rc}\twall={dt:.1f}s\tjobs={jobs}\n")
+    print(f"{phase} rc={rc} wall={dt:.1f}s log={log}")
+    return rc
+
+
+def bin_dir(a):
+    ws = Path(a.workspace).resolve()
+    return ws / "bazel-bin" / KDM
+
+
+def check_config(cfg):
+    txt = Path(cfg).read_text()
+    ref = (HERE / "reference/config.txt").read_text()
+    res = {}
+    res["sha256"] = sha(cfg)
+    res["parity_with_published"] = txt == ref
+    want = {
+        'CONFIG_LOCALVERSION="-rodin-arch1"': True,
+        "# CONFIG_KSU is not set": True,
+        "CONFIG_MODVERSIONS=y": True,
+        "CONFIG_VT=y": True,
+        "CONFIG_DRM_VKMS=m": True,
+        "CONFIG_BT_BNEP=m": True,
+        "CONFIG_BT_HCIVHCI=m": True,
+    }
+    lines = set(txt.splitlines())
+    for k, v in want.items():
+        res[k] = (k in lines) == v
+    if not res["parity_with_published"]:
+        import difflib
+        diff = [l for l in difflib.unified_diff(ref.splitlines(), txt.splitlines(), lineterm="", n=0)]
+        res["diff_lines"] = len(diff)
+        print("\n".join(diff[:80]))
+    print(json.dumps(res, indent=1))
+    return all(v for k, v in res.items() if k not in ("sha256", "diff_lines"))
+
+
+def verify(a):
+    b = bin_dir(a)
+    k = b / "mgk_64_k66_kernel_aarch64.user"
+    rep = {"physical_test": "NOT_TESTED"}
+    img = k / "Image"
+    if img.exists():
+        rep["Image"] = sha(img)
+        rep["Image_binary_equal_prerelease"] = rep["Image"] == pins()["prerelease"]["Image"]
+    for n in ("vmlinux.symvers", "Module.symvers"):
+        if (k / n).exists():
+            rep[n] = sha(k / n)
+    cfg = b / "mgk_64_k66.user_config/out_dir/.config"
+    if cfg.exists():
+        rep["config_sha256"] = sha(cfg)
+        rep["config_parity"] = sha(cfg) == pins()["prerelease"]["config.txt"]
+    staging = b / "mgk_64_k66_customer_modules_install.user/staging/lib/modules" / RELEASE
+    if staging.exists():
+        kos = sorted(staging.rglob("*.ko"))
+        rep["staging_modules"] = len(kos)
+        rep["staging_modules_expected"] = 1012
+        inv = Path(a.workspace).resolve().parent / "modules-inventory.sha256"
+        with open(inv, "w") as f:
+            for ko in kos:
+                f.write(f"{sha(ko)}  {ko.relative_to(staging)}\n")
+        rep["inventory"] = str(inv)
+    # union of symvers, same rule as the prerelease: kernel + external modules
+    parts = [b / "mgk_64_k66.user/Module.symvers", b / "mgk_64_k66_modules.user/Module.symvers"]
+    if all(p.exists() for p in parts):
+        seen, rows = set(), []
+        for p in parts:
+            for line in p.read_text().splitlines():
+                key = line.split("\t")[1] if "\t" in line else line
+                if key not in seen:
+                    seen.add(key); rows.append(line)
+        u = Path(a.workspace).resolve().parent / "Module.symvers.union"
+        u.write_text("\n".join(rows) + "\n")
+        rep["Module.symvers.union"] = sha(u)
+        ml = [r for r in rows if "\tmodule_layout\t" in r]
+        rep["module_layout"] = ml[0].split("\t")[0] if ml else None
+    print(json.dumps(rep, indent=1))
+    (Path(a.workspace).resolve().parent / "verify.json").write_text(json.dumps(rep, indent=1))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("phase", choices=["preflight", "sync", "_config", "core", "vendor", "verify", "all"])
+    ap.add_argument("--workspace", required=True)
+    ap.add_argument("--out"); ap.add_argument("--cache")
+    ap.add_argument("--jobs", type=int, default=int(os.environ.get("JOBS", "4")))
+    ap.add_argument("--cap12", action="store_true", help="cap jobs at 12 (DeiviHome)")
+    a = ap.parse_args()
+    if a.phase == "preflight":
+        return preflight(a)
+    if a.phase == "sync":
+        return sync(a)
+    if a.phase == "_config":
+        rc = bazel(a, CONFIG_TARGET, "_config")
+        cfg = bin_dir(a) / "mgk_64_k66.user_config/out_dir/.config"
+        alt = bin_dir(a) / "mgk_64_k66_kernel_aarch64.user_config/out_dir/.config"
+        cfg = cfg if cfg.exists() else alt
+        return rc or (0 if check_config(cfg) else 1)
+    if a.phase == "core":
+        return bazel(a, CORE_TARGET, "core")
+    if a.phase == "vendor":
+        return bazel(a, VENDOR_TARGET, "vendor")
+    if a.phase == "verify":
+        return verify(a)
+    for ph in ("preflight", "sync", "_config", "core", "vendor", "verify"):
+        a.phase = ph
+        rc = main_phase(a)
+        if rc:
+            return rc
+    return 0
+
+
+def main_phase(a):
+    return {"preflight": preflight, "sync": sync, "verify": verify}.get(a.phase, lambda x: None)(a) \
+        if a.phase in ("preflight", "sync", "verify") else \
+        {"_config": lambda x: bazel(x, CONFIG_TARGET, "_config"), "core": lambda x: bazel(x, CORE_TARGET, "core"),
+         "vendor": lambda x: bazel(x, VENDOR_TARGET, "vendor")}[a.phase](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+

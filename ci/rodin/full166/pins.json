@@ -1,0 +1,48 @@
+{
+  "schema": "rodin-full166-recipe-v1",
+  "profile": "ci/rodin/full166",
+  "sources_commit": "0e0e6f04feef8ffa96e79326b1dbb5fafdce1308",
+  "kernel_workspace_head": "ce8cbe063d5c0b79de347f5d7bfc98e231a11075",
+  "aosp_lts": "560b5a4e0cc57d85e49216df185fb0e9c273b748",
+  "rodin_143_base": "68b08e62b557dfe55d524a756c9f2584494a583e",
+  "preserved_branch": {
+    "arch-lts-6.6.143": "1eb32f7a5d807cb1d9d395627686ec799db909fe"
+  },
+  "preflight_gib": 30,
+  "toolchain": {
+    "clang": "Android (11368308, +pgo, +bolt, +lto, +mlgo, based on r510928) clang version 18.0.0",
+    "clang_sha256": "dc739fc44bb889146bd47732912cad457200af7de7c2fb5a7509b7a9974d6d67",
+    "ld_lld_sha256": "27fdf99341929eab1f615a3172169b8dadd117b76a05b0abfa0a21873d1626a0",
+    "bazel": "7.1.1",
+    "bazel_sha256": "d93508529d41136065c7b1e5ff555fbfb9d18fd00e768886f2fc7dfb53b05b43",
+    "lto": "thin"
+  },
+  "inputs_sha256": {
+    "patches/0001-kdm-build.config.rodin-overlays.patch": "bd029203680f21a4d5009b15fcb32884b208bafb20ecbcd73c392bf1dcaf7fb8",
+    "patches/0002-kdm-rodin.config-ffuoff-ksu-dev1.patch": "463faa4b4474f9ca69ed22144c710d6af1e199e842135024a4ce6089aa2d43fc",
+    "patches/0003-kdm-rodin-driver-deltas.patch": "2d341aa826c6634f11201b720a9ba7d1272c60a476ee740887f5918ec86089e5",
+    "patches/0004-kdm-kleaf-mgk_64-module-outs.patch": "e4a77b8aabc8be428b082e0d19119a0a39adac4b8ba926b2258e87e4525fc2c4",
+    "patches/kdm-rodin-arch.config.overlay-copy": "dedc6aef85cb4a7447530a0bb50d082de2e07b19280055c4070c4bebf77acdd1",
+    "source-lock.xml": "db896d0441720540113d96f3917546ad4ad27f905b7a9ae8e0dbe11c02a9af87",
+    "reference/config.txt": "56a80ff9461cd50c04a64c2927e84928940b4ba585a9a3394dafa76c2ccfb698"
+  },
+  "prerelease": {
+    "tag": "kernel-6.6.166-full-nao-testado",
+    "Image": "d3cd1a91d32297ddc5af44631746525c5ddde13f8cd934c51b7daba8a007043a",
+    "config.txt": "56a80ff9461cd50c04a64c2927e84928940b4ba585a9a3394dafa76c2ccfb698",
+    "Module.symvers.union": "339c49c1d77bd2ee1db396cc3ec3b47cbee2436ea6bdf9be3be706a8ec26b27a",
+    "modules_tar_zst": "f70445213cd9a7cb739bd013c2315f351d908ac0db521d6971b4ab952d2facc5",
+    "boot_img": "cd92b53ca8da086656552b6bb217e0a0508e8e81239911a06cf975b53a002a11",
+    "module_layout": "0x0d094af1",
+    "modules": 1012,
+    "physical_test": "NOT_TESTED"
+  },
+  "reference_build_outputs": {
+    "vmlinux.symvers": "76280ee41d10510e1463b443d6aacb0d6525165dab6310d866d7b7b1444097f7",
+    "mgk_64_k66.user/Module.symvers": "76ea2846e2ccd77040df124ba8970d94185efe0a77e6e960d34c29af9dbbce27",
+    "mgk_64_k66_modules.user/Module.symvers": "f0f2247824db9ecb34bc7e8d89cf7c7cf35da1e62e08670871b3d81d6f18e626",
+    "kernel-6.6/kernel/configs/rodin-arch.config": "f96e53b991dd27cd170a184baa17d053fd9bbd36e64dfa5e1ba6cd7e8e8f1eb1"
+  },
+  "sources_tree": "b906d3cd608c27ae9ab1fb5ed41806752f2ef106",
+  "publication": "snapshot commit on top of 1eb32f7a5; local full-history equivalent 740722d3b1ef594f83707fa9b0d8177d36e18bcc has the same tree"
+}

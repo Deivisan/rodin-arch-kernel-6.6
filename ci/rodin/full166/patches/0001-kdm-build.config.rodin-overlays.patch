@@ -1,0 +1,12 @@
+diff --git a/build.config.rodin b/build.config.rodin
+index 9dac334..b1c073d 100644
+--- a/build.config.rodin
++++ b/build.config.rodin
+@@ -1,6 +1,6 @@
+ . ${ROOT_DIR}/${DEVICE_MODULES_DIR}/build.config.mtk_kernel_device_modules
+ . ${ROOT_DIR}/${DEVICE_MODULES_DIR}/build.config.lto_thin
+ 
+-DEFCONFIG_OVERLAYS="rodin.config"
++DEFCONFIG_OVERLAYS="rodin.config rodin-arch.config"
+ 
+ TARGET_BUILD_VARIANT=user
