@@ -1,0 +1,66 @@
+name: Rodin 6.6.166-full build-only
+# Independent of rodin-arch-ci.yml and rodin-control-ci.yml (.143); those are untouched.
+# Build-only. Never touches a phone. Output is NOT TESTED on hardware.
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "Parallel jobs (JOBS)"
+        required: true
+        default: "4"
+        type: string
+      phases:
+        description: "Space separated phases: preflight sync _config core vendor verify"
+        required: true
+        default: "preflight sync _config core vendor verify"
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: rodin-6.6.166-full
+  cancel-in-progress: false
+jobs:
+  full166:
+    if: github.repository == 'Deivisan/rodin-arch-kernel-6.6' && github.ref == 'refs/heads/arch-lts-6.6.166-full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Checkout recipe branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Show capacity
+        run: df -h . && nproc && free -g
+      - name: Run selected phases
+        env:
+          JOBS: ${{ inputs.jobs }}
+          PHASES: ${{ inputs.phases }}
+        run: |
+          set -u
+          R="$GITHUB_WORKSPACE/ci/rodin/full166"
+          W="$RUNNER_TEMP/rodin-full166/src"
+          mkdir -p "$RUNNER_TEMP/rodin-full166"
+          rc=0
+          for ph in $PHASES; do
+            case "$ph" in
+              preflight|sync|_config|core|vendor|verify) ;;
+              *) echo "unknown phase: $ph"; exit 2 ;;
+            esac
+            echo "::group::$ph"
+            python3 -B "$R/build.py" "$ph" --workspace "$W" || { rc=$?; echo "::endgroup::"; break; }
+            echo "::endgroup::"
+          done
+          exit $rc
+      - name: Upload receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rodin-6.6.166-full-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/rodin-full166/logs/
+            ${{ runner.temp }}/rodin-full166/verify.json
+            ${{ runner.temp }}/rodin-full166/modules-inventory.sha256
+            ${{ runner.temp }}/rodin-full166/Module.symvers.union
+          if-no-files-found: warn
+          retention-days: 7
