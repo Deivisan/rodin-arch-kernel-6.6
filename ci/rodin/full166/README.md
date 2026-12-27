@@ -55,6 +55,7 @@ abaixo). `vendor/mediatek/kernel_modules` em `90d0aeb855`, sem delta.
 | 6 | patches/0006-goodix-rodin-exit-raw-diag.patch | 6d30c2f992eee3a7b8394cf788be628c066ad5dd3f3baa302da05b5e1e463e06 |
 | 7 | patches/0007-bq28z610-bms-fallback-battery.patch | 4a4b6f92ec9d9d1ff039706f4de53ef3f52a3d702d93813ac5fef1643e0f4ef9 |
 | 8 | patches/0008-pstore-ram-core-write-barriers.patch (kernel-6.6) | 9d02adaa0e90c20177d952091967e188ab987a3ab50dcb25fc511af516ef19c9 |
+| 9 | patches/0009-pstore-ram-default-mem-type-noncached.patch (kernel-6.6) | 5d0c6266b063140b5a62255db156e3c8b16595340b8e87ac98c8109493d87b06 |
 | cópia | patches/kdm-rodin-arch.config.overlay-copy | ddc79bbdfc5e964a96b2c5428bc7d408ad633b90c83671224e414e822f67bc66 |
 
 Aplicar 0001–0004 sobre `0f188d1b85` e copiar o overlay reproduz o
@@ -121,6 +122,17 @@ Para `mem_type=2` (cacheable WB) ainda seria necessário clean de cache
 `kernel-6.6` pinada no `source-lock.xml` (0e0e6f04f) tem o mesmo blob
 `fs/pstore/ram_core.c` (4d0728076) onde o patch foi validado com
 `git apply --check`.
+
+O patch `0009-pstore-ram-default-mem-type-noncached.patch` muda o default de
+`mem_type` em `fs/pstore/ram.c` de 0 para 1 (`static unsigned int mem_type = 1;`
+e a descrição do `MODULE_PARM_DESC`), mantendo o `module_param` para override
+explícito. Motivo medido (27/12): o LK/MTK do rodin ignora a cmdline do
+header do `boot_a` (e a do `vendor_boot_a`); o `/proc/cmdline` vivo é
+`CONFIG_CMDLINE` + `/chosen/bootargs`, então `ramoops.mem_type=1` via
+repack de `boot_a` não chega ao kernel. O mesmo blob `fs/pstore/ram.c`
+(`736d6348a`) existe em `0c8e7608` e `0e0e6f04f`; 0008+0009 aplicam em
+sequência com `git apply --check`. A config `56a80ff9` (incluindo
+`CONFIG_CMDLINE`) não é alterada.
 
 ### Modo candidato (`RODIN_CANDIDATE=1`)
 

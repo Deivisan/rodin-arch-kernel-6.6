@@ -7,6 +7,7 @@ import build
 
 HERE = Path(__file__).resolve().parent
 PATCH = "0008-pstore-ram-core-write-barriers.patch"
+PATCH_MEM_TYPE = "0009-pstore-ram-default-mem-type-noncached.patch"
 
 
 class KernelPatchRegistry(unittest.TestCase):
@@ -21,10 +22,23 @@ class KernelPatchRegistry(unittest.TestCase):
                 digest = hashlib.sha256(path.read_bytes()).hexdigest()
                 self.assertEqual(digest, pins.get("patches/" + name))
 
-    def test_0008_targets_kernel_not_kdm(self):
-        self.assertIn(PATCH, build.KERNEL_PATCHES)
-        self.assertNotIn(PATCH, build.PATCHES)
-        self.assertIn("patches/" + PATCH, build.pins()["inputs_sha256"])
+    def test_0008_0009_target_kernel_not_kdm(self):
+        for name in (PATCH, PATCH_MEM_TYPE):
+            with self.subTest(name=name):
+                self.assertIn(name, build.KERNEL_PATCHES)
+                self.assertNotIn(name, build.PATCHES)
+                self.assertIn("patches/" + name, build.pins()["inputs_sha256"])
+        self.assertLess(build.KERNEL_PATCHES.index(PATCH),
+                        build.KERNEL_PATCHES.index(PATCH_MEM_TYPE))
+
+    def test_0009_defaults_mem_type_keeping_override(self):
+        text = (HERE / "patches" / PATCH_MEM_TYPE).read_text(encoding="utf-8")
+        self.assertIn("--- a/fs/pstore/ram.c", text)
+        self.assertIn("+++ b/fs/pstore/ram.c", text)
+        self.assertIn("-static unsigned int mem_type;", text)
+        self.assertIn("+static unsigned int mem_type = 1;", text)
+        self.assertIn("module_param(mem_type, uint, 0400);", text)
+        self.assertIn("1=unbuffered (default)", text)
 
     def test_0008_has_barriers_and_bounce(self):
         text = (HERE / "patches" / PATCH).read_text(encoding="utf-8")

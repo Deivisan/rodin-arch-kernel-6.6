@@ -32,6 +32,10 @@ KERNEL_PATCHES = [
     # #532: persistent_ram_write/zap/post_init completion barriers and an
     # aligned bounce buffer for pmsg user writes.
     "0008-pstore-ram-core-write-barriers.patch",
+    # #532: LK ignores the boot_a header cmdline on rodin; default the
+    # ramoops mem_type to 1 (unbuffered/Device) while keeping the module
+    # parameter override.
+    "0009-pstore-ram-default-mem-type-noncached.patch",
 ]
 OVERLAY_COPY = "kdm-rodin-arch.config.overlay-copy"
 RELEASE = "6.6.166-android15-8-maybe-dirty-rodin-arch1"
