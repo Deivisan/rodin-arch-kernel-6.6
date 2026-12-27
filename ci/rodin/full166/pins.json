@@ -25,16 +25,16 @@
     "patches/0005-goodix-rodin-nao-forcar-raw.patch": "07489a763e741041d862b3f0507828e09b41c3f090865a52c7bc673e39ab5b09",
     "patches/0006-goodix-rodin-exit-raw-diag.patch": "6d30c2f992eee3a7b8394cf788be628c066ad5dd3f3baa302da05b5e1e463e06",
     "patches/0007-bq28z610-bms-fallback-battery.patch": "4a4b6f92ec9d9d1ff039706f4de53ef3f52a3d702d93813ac5fef1643e0f4ef9",
-    "patches/kdm-rodin-arch.config.overlay-copy": "ddc79bbdfc5e964a96b2c5428bc7d408ad633b90c83671224e414e822f67bc66",
+    "patches/kdm-rodin-arch.config.overlay-copy": "f1c73afaff8d29f9a896f727c4385f7e619ecd5b8a062f96aa933f93a747af60",
     "source-lock.xml": "db896d0441720540113d96f3917546ad4ad27f905b7a9ae8e0dbe11c02a9af87",
     "reference/full-symvers-inputs.list": "ef5f5300b0a7c238ab149173f27aa9629d2c42e1629ebf2e1a86e9bc52ff35b9",
     "reference/fingerprints-v1.json": "fa4f867bf3c62367d87caed56ca4e7a0ea192918b779dd4fc0aa16ea548944d7",
-    "reference/config.txt": "56a80ff9461cd50c04a64c2927e84928940b4ba585a9a3394dafa76c2ccfb698"
+    "reference/config.txt": "be7fcb1c146daf8b8e88f28e8cbfe363d78cccfcae7028bdcb829514ac86fbda"
   },
   "prerelease": {
     "tag": "kernel-6.6.166-full-nao-testado",
     "Image": "d3cd1a91d32297ddc5af44631746525c5ddde13f8cd934c51b7daba8a007043a",
-    "config.txt": "56a80ff9461cd50c04a64c2927e84928940b4ba585a9a3394dafa76c2ccfb698",
+    "config.txt": "be7fcb1c146daf8b8e88f28e8cbfe363d78cccfcae7028bdcb829514ac86fbda",
     "Module.symvers.union": "339c49c1d77bd2ee1db396cc3ec3b47cbee2436ea6bdf9be3be706a8ec26b27a",
     "modules_tar_zst": "f70445213cd9a7cb739bd013c2315f351d908ac0db521d6971b4ab952d2facc5",
     "boot_img": "cd92b53ca8da086656552b6bb217e0a0508e8e81239911a06cf975b53a002a11",
