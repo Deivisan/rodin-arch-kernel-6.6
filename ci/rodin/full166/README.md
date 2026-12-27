@@ -53,7 +53,8 @@ abaixo). `vendor/mediatek/kernel_modules` em `90d0aeb855`, sem delta.
 | 4 | patches/0004-kdm-kleaf-mgk_64-module-outs.patch | e4a77b8aabc8be428b082e0d19119a0a39adac4b8ba926b2258e87e4525fc2c4 |
 | 5 | patches/0005-goodix-rodin-nao-forcar-raw.patch | 07489a763e741041d862b3f0507828e09b41c3f090865a52c7bc673e39ab5b09 |
 | 6 | patches/0006-goodix-rodin-exit-raw-diag.patch | 6d30c2f992eee3a7b8394cf788be628c066ad5dd3f3baa302da05b5e1e463e06 |
-| cópia | patches/kdm-rodin-arch.config.overlay-copy | dedc6aef85cb4a7447530a0bb50d082de2e07b19280055c4070c4bebf77acdd1 |
+| 7 | patches/0007-bq28z610-bms-fallback-battery.patch | 4a4b6f92ec9d9d1ff039706f4de53ef3f52a3d702d93813ac5fef1643e0f4ef9 |
+| cópia | patches/kdm-rodin-arch.config.overlay-copy | ddc79bbdfc5e964a96b2c5428bc7d408ad633b90c83671224e414e822f67bc66 |
 
 Aplicar 0001–0004 sobre `0f188d1b85` e copiar o overlay reproduz o
 `kernel_device_modules-6.6` do workspace byte a byte (verificado).
@@ -72,6 +73,47 @@ baseados em `lab/swarm/01-touch-goodix/01b-ack-berlind-pull`:
 Com 0005/0006 a árvore deixa de ser idêntica ao workspace histórico da
 pré-release; o gate de igualdade binária de `verify` tende a falhar para
 este candidato por construção, até nova referência de release.
+
+### Patch A (#604/#607) — config no overlay
+
+O overlay `kdm-rodin-arch.config.overlay-copy` declara explicitamente
+`CONFIG_MFD_MT6375=m`, `CONFIG_CHARGER_MT6375=m`, `CONFIG_GAUGE_MT6375=m`,
+`CONFIG_TCPC_MT6375=m`, `CONFIG_MEDIATEK_MT6375_ADC=m`,
+`CONFIG_MEDIATEK_MT6375_AUXADC=m`, `CONFIG_MFD_MT6685=m` e
+`CONFIG_RTC_DRV_MT6685=m`. Todos os oito símbolos existem no Kconfig do KDM
+`0f188d1b85` com dependências satisfeitas no config publicado
+(`OF`, `I2C`, `SPMI=y`, `MTK_CHARGER=m`, `TCPC_CLASS=m`, `RTC_CLASS=y`);
+os mesmos oito já estão `=m` em `arch/arm64/configs/mgk_64_k66_defconfig`,
+então a `.config` gerada continua com paridade byte-a-byte com
+`reference/config.txt` (o overlay apenas fixa a intenção). Os módulos
+esperados no staging são `mt6375.ko`, `mt6375-charger.ko`,
+`mt6375-battery.ko`, `mtk_battery_manager.ko`, `tcpc_mt6375.ko`,
+`mt6375-adc.ko`, `mt6375-auxadc.ko`, `mt6685-core.ko` e `rtc-mt6685.ko`.
+
+### Patch B (#603) — fallback `battery` → `bms` no bq28z610
+
+O patch `0007-bq28z610-bms-fallback-battery.patch` faz
+`battery_get_psy()` cair no próprio `fg_psy` (`bms`) quando o psy
+`battery` do `mtk_battery_manager` não existe. Os três consumidores
+protegem o fallback: não tratam o `drv_data` do `bms` como
+`mtk_battery_manager`, não pedem `POWER_SUPPLY_PROP_STATUS` a um psy que
+não o expõe (no `smooth_tracking` o status é inferido pelo sinal de
+`ibat`; no `CAPACITY` o caminho de shutdown delay é preservado como no
+caso de falha original). O patch `0007` também é aplicado no `sync` e
+entra em `PATCHES`/`inputs_sha256`.
+
+### Modo candidato (`RODIN_CANDIDATE=1`)
+
+O padrão (`RODIN_CANDIDATE` ausente/0) mantém o gate byte-a-byte da
+pré-release. Com `RODIN_CANDIDATE=1`:
+- `_config`/`check_config` mostra a paridade com a `.config` publicada como
+  **informativa** e exige que as oito linhas do Patch A estejam na `.config`;
+- `verify` não compara nenhum hash com `pins.json.prerelease`; grava
+  `verify.json` com `"candidate": true`, `physical_test: NOT_TESTED` e
+  invariantes estruturais (`Image`/`Module.symvers.union`/`module_layout`
+  presentes, linhas exigidas na `.config`, `staging_modules >= 1012`,
+  módulos esperados incluindo `bq28z610.ko`, `sc858x_charger.ko` e
+  `bq25985_charger.ko`, inventário gerado).
 
 A cópia `kernel_device_modules-6.6/kernel/configs/rodin-arch.config` do
 workspace é a versão pré-BT (estado intermediário preservado). O fragmento
@@ -99,6 +141,15 @@ JOBS=4 python3 -B $R/build.py vendor    --workspace $W
 JOBS=4 python3 -B $R/build.py verify    --workspace $W
 ```
 
+Para o build candidato (issues #602–#604/#607 e touch 01b), exporte
+`RODIN_CANDIDATE=1` nas fases `_config` e `verify` (ou em `all`):
+
+```bash
+RODIN_CANDIDATE=1 JOBS=4 python3 -B $R/build.py _config --workspace $W
+# core, vendor
+RODIN_CANDIDATE=1 JOBS=4 python3 -B $R/build.py verify  --workspace $W
+```
+
 `JOBS` (ou `--jobs`) é configurável; padrão 4 (Codex Cloud, 4 CPUs/32 GiB).
 No DeiviHome use `JOBS=12 --cap12` e nunca passe de 12, com um build pesado
 por vez. Saída Bazel e cache ficam ao lado do workspace
@@ -109,13 +160,16 @@ Fases:
 - `sync`: fetch raso de cada SHA, linkfiles do manifesto, patches em ordem.
 - `_config`: alvo `mgk_64_k66.user_config`; compara a .config gerada com
   `reference/config.txt` (publicada) e confere `-rodin-arch1`, KSU off,
-  MODVERSIONS, VT, DRM_VKMS, BT_BNEP, BT_HCIVHCI.
+  MODVERSIONS, VT, DRM_VKMS, BT_BNEP, BT_HCIVHCI. Em modo candidato a
+  paridade é informativa e as oito linhas do Patch A são obrigatórias.
 - `core`: `mgk_64_k66_kernel_aarch64.user`.
 - `vendor`: `mgk_64_k66_customer_modules_install.user` (núcleo + módulos
   externos + staging).
 - `verify`: SHA-256 de Image, .config, vmlinux.symvers, Module.symvers,
   inventário dos módulos do staging (esperado 1012), união de
   Module.symvers e `module_layout`. Sempre registra `physical_test: NOT_TESTED`.
+  Em modo candidato o gate é estrutural e não compara com a pré-release
+  (`candidate: true` no `verify.json`).
 
 Flags Bazel (iguais às do build original, exceto jobs):
 `--batch --make_jobs=J --jobs=J --experimental_writable_outputs --noenable_bzlmod --nogzip_is_pigz --repository_disable_download --repo_manifest=<ws>:<source-lock.xml> --//build/bazel_mgk_rules:kernel_version=6.6 --lto=thin --show_timestamps --defconfig_fragment=//kernel-6.6:kernel/configs/rodin-arch.config`.

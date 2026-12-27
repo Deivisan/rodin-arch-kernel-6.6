@@ -1,0 +1,98 @@
+diff --git a/drivers/power/supply/bq28z610.c b/drivers/power/supply/bq28z610.c
+index 11f6d3d..ba6144a 100644
+--- a/drivers/power/supply/bq28z610.c
++++ b/drivers/power/supply/bq28z610.c
+@@ -962,13 +962,21 @@ static int bq_battery_soc_smooth_tracking_new(struct bq_fg_chip *bq, int raw_soc
+ 	else if(batt_ma <= 0)
+ 		ibat_pos_count = 0;
+ 
+-	rc = power_supply_get_property(bq->batt_psy,
+-				POWER_SUPPLY_PROP_STATUS, &pval);
++	if (bq->batt_psy == bq->fg_psy) {
++		/* Rodin: "bms" fallback has no STATUS property; infer it
++		 * from the gauge current sign (positive = charging).
++		 */
++		charging_status = batt_ma > 0 ? POWER_SUPPLY_STATUS_CHARGING :
++						  POWER_SUPPLY_STATUS_DISCHARGING;
++	} else {
++		rc = power_supply_get_property(bq->batt_psy,
++					POWER_SUPPLY_PROP_STATUS, &pval);
+ 		if (rc < 0) {
+ 			fg_info("failed get batt staus\n");
+ 			return -EINVAL;
+ 		}
+-	charging_status = pval.intval;
++		charging_status = pval.intval;
++	}
+ 	if (bq->tbat < 150) {
+ 		bq->monitor_delay = FG_MONITOR_DELAY_3S;
+ 	}
+@@ -1110,7 +1118,14 @@ static int fg_set_shutdown_mode(struct bq_fg_chip *bq)
+ 
+ static bool battery_get_psy(struct bq_fg_chip *bq)
+ {
++	/* Rodin: the mtk_battery_manager "battery" psy is absent when the
++	 * internal MT6375 gauge is disabled. Fall back to our own "bms" psy
++	 * (already registered by fg_init_psy) instead of failing the lookup
++	 * on every monitor poll.
++	 */
+ 	bq->batt_psy = power_supply_get_by_name("battery");
++	if (!bq->batt_psy)
++		bq->batt_psy = bq->fg_psy ? bq->fg_psy : power_supply_get_by_name("bms");
+ 	if (!bq->batt_psy) {
+ 		fg_err("%s failed to get batt_psy", bq->log_tag);
+ 		return false;
+@@ -1605,8 +1620,15 @@ static void fg_update_status(struct bq_fg_chip *bq)
+ 		bq->ui_soc = bq->rsoc;
+ 		return;
+ 	} else {
+-		bm = (struct mtk_battery_manager *)power_supply_get_drvdata(bq->batt_psy);
+-		gm = bm->gm1;
++		/* Only the real "battery" psy carries mtk_battery_manager
++		 * drvdata; the "bms" fallback is our own fg psy (drvdata = bq).
++		 */
++		gm = NULL;
++		if (bq->batt_psy != bq->fg_psy) {
++			bm = (struct mtk_battery_manager *)power_supply_get_drvdata(bq->batt_psy);
++			if (bm)
++				gm = bm->gm1;
++		}
+ 		time_now = ktime_get();
+ 		if (probe_time != -1 && (time_now - probe_time < 10000 )) {
+ 			bq->ui_soc = bq->rsoc;
+@@ -1615,7 +1637,7 @@ static void fg_update_status(struct bq_fg_chip *bq)
+ 		bq->ui_soc = bq_battery_soc_smooth_tracking_new(bq, bq->raw_soc, bq->rsoc, bq->ibat);
+ 		if(last_soc == -1)
+ 			last_soc = bq->ui_soc;
+-		if((gm->night_charging || gm->smart_chg[SMART_CHG_ENDURANCE_PRO].en_ret) && bq->ui_soc > 80 && bq->ui_soc > last_soc){
++		if(gm && (gm->night_charging || gm->smart_chg[SMART_CHG_ENDURANCE_PRO].en_ret) && bq->ui_soc > 80 && bq->ui_soc > last_soc){
+ 			bq->ui_soc = last_soc;
+ 			fg_err("%s last_soc = %d, soclmt[Night Endurance] = [%d %d]\n", __func__, last_soc, gm->night_charging, gm->smart_chg[SMART_CHG_ENDURANCE_PRO].en_ret);
+ 		}
+@@ -2620,8 +2642,12 @@ static int fg_get_property(struct power_supply *psy, enum power_supply_property
+ 				if (!battery_get_psy(bq)) {
+ 					fg_err("%s get capacity failed to get battery psy\n", bq->log_tag);
+ 					break;
+-				} else
+-					power_supply_get_property(bq->batt_psy, POWER_SUPPLY_PROP_STATUS, &pval);
++				} else if (bq->batt_psy == bq->fg_psy) {
++					/* "bms" fallback does not expose STATUS */
++					break;
++				} else if (power_supply_get_property(bq->batt_psy, POWER_SUPPLY_PROP_STATUS, &pval)) {
++					break;
++				}
+ 				if (pval.intval != POWER_SUPPLY_STATUS_CHARGING) {
+ 					if(bq->shutdown_delay == true) {
+ 						val->intval = 1;
+@@ -2667,9 +2693,9 @@ static int fg_get_property(struct power_supply *psy, enum power_supply_property
+ 		}
+ 		if (!battery_get_psy(bq)) {
+ 			fg_err("%s fg_update failed to get battery psy\n", bq->log_tag);
+-		} else {
++		} else if (bq->batt_psy != bq->fg_psy) {
+ 			bm = (struct mtk_battery_manager *)power_supply_get_drvdata(bq->batt_psy);
+-			gm = bm->gm1;
++			gm = bm ? bm->gm1 : NULL;
+ 			if(gm != NULL){
+ 				if (gm->extreme_cold_chg_flag) {
+ 					if (bq->tbat > 50)

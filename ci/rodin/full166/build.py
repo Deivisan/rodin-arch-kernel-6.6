@@ -22,9 +22,45 @@ PATCHES = [
     # controlled exit-raw diagnostic. Drop 0006 from this list to disable it.
     "0005-goodix-rodin-nao-forcar-raw.patch",
     "0006-goodix-rodin-exit-raw-diag.patch",
+    # candidate #603: bq28z610 falls back to its own "bms" psy when the
+    # mtk_battery_manager "battery" psy is absent.
+    "0007-bq28z610-bms-fallback-battery.patch",
 ]
 OVERLAY_COPY = "kdm-rodin-arch.config.overlay-copy"
 RELEASE = "6.6.166-android15-8-maybe-dirty-rodin-arch1"
+
+# Candidate mode (RODIN_CANDIDATE=1): Patch A (#604/#607) config lines and
+# structural verify gate instead of byte equality with the published
+# prerelease. Default (RODIN_CANDIDATE unset/0) keeps the reproduction gate.
+CANDIDATE_CONFIG = {
+    "CONFIG_MFD_MT6375=m": True,
+    "CONFIG_CHARGER_MT6375=m": True,
+    "CONFIG_GAUGE_MT6375=m": True,
+    "CONFIG_TCPC_MT6375=m": True,
+    "CONFIG_MEDIATEK_MT6375_ADC=m": True,
+    "CONFIG_MEDIATEK_MT6375_AUXADC=m": True,
+    "CONFIG_MFD_MT6685=m": True,
+    "CONFIG_RTC_DRV_MT6685=m": True,
+}
+CANDIDATE_MODULES = (
+    "mt6375.ko",
+    "mt6375-charger.ko",
+    "mt6375-battery.ko",
+    "mtk_battery_manager.ko",
+    "tcpc_mt6375.ko",
+    "mt6375-adc.ko",
+    "mt6375-auxadc.ko",
+    "mt6685-core.ko",
+    "rtc-mt6685.ko",
+    "bq28z610.ko",
+    "sc858x_charger.ko",
+    "bq25985_charger.ko",
+)
+CANDIDATE_MIN_MODULES = 1012
+
+
+def candidate_mode():
+    return os.environ.get("RODIN_CANDIDATE", "0").strip().lower() in ("1", "true", "yes")
 
 
 def sha(p):
@@ -193,6 +229,7 @@ def bin_dir(a):
 
 
 def check_config(cfg):
+    cand = candidate_mode()
     txt = Path(cfg).read_text()
     ref = (HERE / "reference/config.txt").read_text()
     res = {}
@@ -207,6 +244,9 @@ def check_config(cfg):
         "CONFIG_BT_BNEP=m": True,
         "CONFIG_BT_HCIVHCI=m": True,
     }
+    if cand:
+        res["candidate"] = True
+        want.update(CANDIDATE_CONFIG)
     lines = set(txt.splitlines())
     for k, v in want.items():
         res[k] = (k in lines) == v
@@ -216,6 +256,11 @@ def check_config(cfg):
         res["diff_lines"] = len(diff)
         print("\n".join(diff[:80]))
     print(json.dumps(res, indent=1))
+    if cand:
+        # Candidate: parity with the published prerelease is informational
+        # only; the required Patch A symbols must still be present.
+        return all(v for k, v in res.items()
+                   if k not in ("sha256", "diff_lines", "parity_with_published", "candidate"))
     return all(v for k, v in res.items() if k not in ("sha256", "diff_lines"))
 
 
@@ -253,25 +298,38 @@ def _publish_verify(a, parent):
 
 
 def _verify(a, staged):
+    cand = candidate_mode()
     b = bin_dir(a)
     k = b / "mgk_64_k66_kernel_aarch64.user"
     rep = {"physical_test": "NOT_TESTED"}
+    if cand:
+        rep["candidate"] = True
     img = k / "Image"
     if img.exists():
         rep["Image"] = sha(img)
-        rep["Image_binary_equal_prerelease"] = rep["Image"] == pins()["prerelease"]["Image"]
+        if not cand:
+            rep["Image_binary_equal_prerelease"] = rep["Image"] == pins()["prerelease"]["Image"]
     for n in ("vmlinux.symvers", "Module.symvers"):
         if (k / n).exists():
             rep[n] = sha(k / n)
     cfg = b / "mgk_64_k66.user_config/out_dir/.config"
     if cfg.exists():
         rep["config_sha256"] = sha(cfg)
-        rep["config_parity"] = sha(cfg) == pins()["prerelease"]["config.txt"]
+        if cand:
+            lines = set(cfg.read_text().splitlines())
+            rep["config_required"] = {line: (line in lines) for line in CANDIDATE_CONFIG}
+        else:
+            rep["config_parity"] = sha(cfg) == pins()["prerelease"]["config.txt"]
     staging = b / "mgk_64_k66_customer_modules_install.user/staging/lib/modules" / RELEASE
     if staging.exists():
         kos = sorted(staging.rglob("*.ko"))
         rep["staging_modules"] = len(kos)
-        rep["staging_modules_expected"] = 1012
+        if cand:
+            names = {ko.name for ko in kos}
+            rep["staging_modules_min"] = CANDIDATE_MIN_MODULES
+            rep["candidate_modules"] = {name: (name in names) for name in CANDIDATE_MODULES}
+        else:
+            rep["staging_modules_expected"] = 1012
         inv = staged / "modules-inventory.sha256"
         with open(inv, "w") as f:
             for ko in kos:
@@ -300,20 +358,39 @@ def _verify(a, staged):
         rep["symvers_error"] = f"symvers input/output unavailable ({type(exc).__name__})"
     except (ValueError, locale.Error) as exc:
         rep["symvers_error"] = str(exc)
-    # Fail-closed gate (issue arch-linux-rodin#530): every identity that
-    # the prerelease published must match byte for byte; a missing file
-    # or a divergent SHA is a failure, never a pass.
-    pre = pins()["prerelease"]
-    rep["gate"] = {
-        "Image_equal_prerelease": rep.get("Image") == pre["Image"],
-        "config_equal_prerelease": rep.get("config_sha256") == pre["config.txt"],
-        "Module.symvers.union_equal_prerelease":
-            rep.get("Module.symvers.union") == pre["Module.symvers.union"],
-        "module_layout_equal_prerelease":
-            rep.get("module_layout") == pre["module_layout"],
-        "staging_modules_equal_prerelease":
-            rep.get("staging_modules") == pre["modules"],
-    }
+    if cand:
+        # Candidate gate: structural invariants only; never compares against
+        # the published prerelease hashes.
+        required = rep.get("config_required") or {}
+        mods = rep.get("candidate_modules") or {}
+        rep["gate"] = {
+            "Image_exists": rep.get("Image") is not None,
+            "config_exists_and_required_symbols":
+                bool(required) and all(required.values()),
+            "Module.symvers.union_exists": rep.get("Module.symvers.union") is not None,
+            "module_layout_present": rep.get("module_layout") is not None,
+            "staging_modules_ge_min":
+                rep.get("staging_modules", 0) >= CANDIDATE_MIN_MODULES,
+            "staging_expected_modules_present":
+                bool(mods) and all(mods.values()),
+            "inventory_generated": rep.get("inventory") == "modules-inventory.sha256"
+                and (staged / "modules-inventory.sha256").exists(),
+        }
+    else:
+        # Fail-closed gate (issue arch-linux-rodin#530): every identity that
+        # the prerelease published must match byte for byte; a missing file
+        # or a divergent SHA is a failure, never a pass.
+        pre = pins()["prerelease"]
+        rep["gate"] = {
+            "Image_equal_prerelease": rep.get("Image") == pre["Image"],
+            "config_equal_prerelease": rep.get("config_sha256") == pre["config.txt"],
+            "Module.symvers.union_equal_prerelease":
+                rep.get("Module.symvers.union") == pre["Module.symvers.union"],
+            "module_layout_equal_prerelease":
+                rep.get("module_layout") == pre["module_layout"],
+            "staging_modules_equal_prerelease":
+                rep.get("staging_modules") == pre["modules"],
+        }
     rep["gate_pass"] = all(rep["gate"].values())
     # Diagnostics are retained by the existing receipt artifact. The canonical
     # byte gate above is unchanged; a partial fingerprint grants no admission.
