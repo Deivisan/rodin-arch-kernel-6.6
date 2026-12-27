@@ -54,6 +54,7 @@ abaixo). `vendor/mediatek/kernel_modules` em `90d0aeb855`, sem delta.
 | 5 | patches/0005-goodix-rodin-nao-forcar-raw.patch | 07489a763e741041d862b3f0507828e09b41c3f090865a52c7bc673e39ab5b09 |
 | 6 | patches/0006-goodix-rodin-exit-raw-diag.patch | 6d30c2f992eee3a7b8394cf788be628c066ad5dd3f3baa302da05b5e1e463e06 |
 | 7 | patches/0007-bq28z610-bms-fallback-battery.patch | 4a4b6f92ec9d9d1ff039706f4de53ef3f52a3d702d93813ac5fef1643e0f4ef9 |
+| 8 | patches/0008-pstore-ram-core-write-barriers.patch (kernel-6.6) | 9d02adaa0e90c20177d952091967e188ab987a3ab50dcb25fc511af516ef19c9 |
 | cópia | patches/kdm-rodin-arch.config.overlay-copy | ddc79bbdfc5e964a96b2c5428bc7d408ad633b90c83671224e414e822f67bc66 |
 
 Aplicar 0001–0004 sobre `0f188d1b85` e copiar o overlay reproduz o
@@ -101,6 +102,25 @@ não o expõe (no `smooth_tracking` o status é inferido pelo sinal de
 `ibat`; no `CAPACITY` o caminho de shutdown delay é preservado como no
 caso de falha original). O patch `0007` também é aplicado no `sync` e
 entra em `PATCHES`/`inputs_sha256`.
+
+### Patch C (#532) — barreiras no ram_core do kernel-6.6
+
+O patch `0008-pstore-ram-core-write-barriers.patch` é aplicado no projeto
+`kernel-6.6` (não no KDM) pela lista `KERNEL_PATCHES` do `sync`, com hash
+em `pins.json` e verificação reversa para idempotência. Ele adiciona
+`mb()` (`dsb sy` no arm64) após a atualização de header/payload em
+`persistent_ram_write`, `persistent_ram_write_user` e
+`persistent_ram_zap`, mais um `mb()` ao final de
+`persistent_ram_post_init`, e troca o `copy_from_user()` direto no
+mapeamento persistente de `persistent_ram_write_user` (pmsg) por um
+bounce alinhado de 256 B via `persistent_ram_update`/`memcpy_toio`.
+Isso evita o risco de alignment fault em `mem_type=1` (Device memory) e
+garante drenagem dos stores Normal-NC/WC antes de reset/panic imediato.
+Para `mem_type=2` (cacheable WB) ainda seria necessário clean de cache
+(`dcache_clean_poc()` + `dsb(sy)`), fora deste patch. A árvore
+`kernel-6.6` pinada no `source-lock.xml` (0e0e6f04f) tem o mesmo blob
+`fs/pstore/ram_core.c` (4d0728076) onde o patch foi validado com
+`git apply --check`.
 
 ### Modo candidato (`RODIN_CANDIDATE=1`)
 

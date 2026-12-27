@@ -25,6 +25,7 @@
     "patches/0005-goodix-rodin-nao-forcar-raw.patch": "07489a763e741041d862b3f0507828e09b41c3f090865a52c7bc673e39ab5b09",
     "patches/0006-goodix-rodin-exit-raw-diag.patch": "6d30c2f992eee3a7b8394cf788be628c066ad5dd3f3baa302da05b5e1e463e06",
     "patches/0007-bq28z610-bms-fallback-battery.patch": "4a4b6f92ec9d9d1ff039706f4de53ef3f52a3d702d93813ac5fef1643e0f4ef9",
+    "patches/0008-pstore-ram-core-write-barriers.patch": "9d02adaa0e90c20177d952091967e188ab987a3ab50dcb25fc511af516ef19c9",
     "patches/kdm-rodin-arch.config.overlay-copy": "ddc79bbdfc5e964a96b2c5428bc7d408ad633b90c83671224e414e822f67bc66",
     "source-lock.xml": "db896d0441720540113d96f3917546ad4ad27f905b7a9ae8e0dbe11c02a9af87",
     "reference/full-symvers-inputs.list": "ef5f5300b0a7c238ab149173f27aa9629d2c42e1629ebf2e1a86e9bc52ff35b9",

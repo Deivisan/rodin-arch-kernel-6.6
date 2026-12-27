@@ -26,6 +26,13 @@ PATCHES = [
     # mtk_battery_manager "battery" psy is absent.
     "0007-bq28z610-bms-fallback-battery.patch",
 ]
+# Patches for the core kernel-6.6 project (not KDM). Applied to
+# <workspace>/kernel-6.6 during sync, hash-checked and idempotent.
+KERNEL_PATCHES = [
+    # #532: persistent_ram_write/zap/post_init completion barriers and an
+    # aligned bounce buffer for pmsg user writes.
+    "0008-pstore-ram-core-write-barriers.patch",
+]
 OVERLAY_COPY = "kdm-rodin-arch.config.overlay-copy"
 RELEASE = "6.6.166-android15-8-maybe-dirty-rodin-arch1"
 
@@ -176,6 +183,15 @@ def sync(a):
                           capture_output=True).returncode == 0:
             print("already applied", name); continue
         run(["git", "-C", str(kdm), "apply", str(pf)])
+    k6 = ws / "kernel-6.6"
+    for name in KERNEL_PATCHES:
+        pf = HERE / "patches" / name
+        if sha(pf) != pins()["inputs_sha256"]["patches/" + name]:
+            raise SystemExit("kernel patch hash mismatch " + name)
+        if subprocess.run(["git", "-C", str(k6), "apply", "--reverse", "--check", str(pf)],
+                          capture_output=True).returncode == 0:
+            print("already applied", name); continue
+        run(["git", "-C", str(k6), "apply", str(pf)])
     oc = HERE / "patches" / OVERLAY_COPY
     if sha(oc) != pins()["inputs_sha256"]["patches/" + OVERLAY_COPY]:
         raise SystemExit("overlay copy hash mismatch")
