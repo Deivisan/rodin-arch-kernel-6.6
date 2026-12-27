@@ -18,6 +18,10 @@ PATCHES = [
     "0002-kdm-rodin.config-ffuoff-ksu-dev1.patch",
     "0003-kdm-rodin-driver-deltas.patch",
     "0004-kdm-kleaf-mgk_64-module-outs.patch",
+    # touch 01b candidate: 0005 stops forcing raw_enabled; 0006 is the
+    # controlled exit-raw diagnostic. Drop 0006 from this list to disable it.
+    "0005-goodix-rodin-nao-forcar-raw.patch",
+    "0006-goodix-rodin-exit-raw-diag.patch",
 ]
 OVERLAY_COPY = "kdm-rodin-arch.config.overlay-copy"
 RELEASE = "6.6.166-android15-8-maybe-dirty-rodin-arch1"

@@ -51,10 +51,27 @@ abaixo). `vendor/mediatek/kernel_modules` em `90d0aeb855`, sem delta.
 | 2 | patches/0002-kdm-rodin.config-ffuoff-ksu-dev1.patch | 463faa4b4474f9ca69ed22144c710d6af1e199e842135024a4ce6089aa2d43fc |
 | 3 | patches/0003-kdm-rodin-driver-deltas.patch | 2d341aa826c6634f11201b720a9ba7d1272c60a476ee740887f5918ec86089e5 |
 | 4 | patches/0004-kdm-kleaf-mgk_64-module-outs.patch | e4a77b8aabc8be428b082e0d19119a0a39adac4b8ba926b2258e87e4525fc2c4 |
+| 5 | patches/0005-goodix-rodin-nao-forcar-raw.patch | 07489a763e741041d862b3f0507828e09b41c3f090865a52c7bc673e39ab5b09 |
+| 6 | patches/0006-goodix-rodin-exit-raw-diag.patch | 6d30c2f992eee3a7b8394cf788be628c066ad5dd3f3baa302da05b5e1e463e06 |
 | cópia | patches/kdm-rodin-arch.config.overlay-copy | dedc6aef85cb4a7447530a0bb50d082de2e07b19280055c4070c4bebf77acdd1 |
 
-Aplicar os quatro sobre `0f188d1b85` e copiar o overlay reproduz o
+Aplicar 0001–0004 sobre `0f188d1b85` e copiar o overlay reproduz o
 `kernel_device_modules-6.6` do workspace byte a byte (verificado).
+
+Os patches 0005 e 0006 são o delta candidato do touch 01b (issue #31),
+baseados em `lab/swarm/01-touch-goodix/01b-ack-berlind-pull`:
+- 0005 (`goodix_rodin_nao_forcar_raw`): remove o `WRITE_ONCE(raw_enabled,
+  true)` do register; raw só entra por `goodix_raw_enable(1)`.
+- 0006 (`goodix_rodin_exit_raw_diag`): ensaio controlado B (envia
+  `0x90 {1,0}` + `0x91/0x01` e loga ACKs/headers antes do primeiro IRQ).
+  É reaplicado sobre 0005 e fica separado para ligar/desligar: remover
+  0006 de `PATCHES` no `build.py` (e do `inputs_sha256` se for excluir o
+  arquivo) desliga só o diagnóstico. O 0002 original do 01b é alternativa
+  ao 0005 e não é usado aqui.
+
+Com 0005/0006 a árvore deixa de ser idêntica ao workspace histórico da
+pré-release; o gate de igualdade binária de `verify` tende a falhar para
+este candidato por construção, até nova referência de release.
 
 A cópia `kernel_device_modules-6.6/kernel/configs/rodin-arch.config` do
 workspace é a versão pré-BT (estado intermediário preservado). O fragmento

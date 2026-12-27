@@ -1,0 +1,20 @@
+diff --git a/drivers/input/touchscreen/GT9916R/goodix_rodin.c b/drivers/input/touchscreen/GT9916R/goodix_rodin.c
+index d92f38f..d405a70 100644
+--- a/drivers/input/touchscreen/GT9916R/goodix_rodin.c
++++ b/drivers/input/touchscreen/GT9916R/goodix_rodin.c
+@@ -507,7 +507,14 @@ int goodix_rodin_register(struct goodix_ts_core *cd)
+ 	if (ret)
+ 		return ret;
+ 	cd->common_registered = true;
+-	WRITE_ONCE(cd->raw_enabled, true);
++	/* Do not force raw/THP mode here: raw_enabled diverts the IRQ
++	 * handler to frame_data_addr (2500-byte reads, ACK to the frame
++	 * flag) and starves the evdev touch path.  Raw mode must only
++	 * be entered through goodix_raw_enable(1), which sends the
++	 * 0x90/0x91 commands to the IC before setting the flag; without
++	 * a THP HAL (e.g. Arch) nobody sends them, the touch flag is
++	 * never cleared and INT stays asserted (IRQ storm).
++	 */
+ 	init_touch_irq(0, cd->bus->dev->of_node);
+ 	return xiaomi_register_panel_notifier_common(cd->bus->dev, 0);
+ }

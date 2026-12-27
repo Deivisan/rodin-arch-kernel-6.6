@@ -1,0 +1,55 @@
+diff --git a/drivers/input/touchscreen/GT9916R/goodix_rodin.c b/drivers/input/touchscreen/GT9916R/goodix_rodin.c
+index d405a70..7ed022a 100644
+--- a/drivers/input/touchscreen/GT9916R/goodix_rodin.c
++++ b/drivers/input/touchscreen/GT9916R/goodix_rodin.c
+@@ -40,6 +40,39 @@ static int goodix_raw_enable(int enable)
+ 	return ret;
+ }
+ 
++/* 01b controlled test (candidate): send the IC back to coordinate mode
++ * before the first touch_data_addr read and log what comes back.  The
++ * exact BerlinD THP payload is not confirmed: goodix_raw_enable() uses
++ * 0x90 len=6 {1,0}, goodix_brl_hw.c exits raw-data collection with 0x90
++ * len=5 {0}, and Android goodix_htc_enable(false) sends 0x91/0x01 to
++ * re-enable coordinate reporting (vendor sends 0x91/0x81 instead).  Log
++ * the two command ACKs plus touch/frame header bytes; never fail probe.
++ */
++static void goodix_rodin_exit_raw_diag(struct goodix_ts_core *cd)
++{
++	struct goodix_ts_cmd cmd = { .cmd = 0x90, .len = 6 };
++	u8 head[26] = { 0 };
++	u8 frame = 0;
++	int ret90, ret91, ret_head, ret_frame;
++
++	cmd.data[0] = 1;
++	cmd.data[1] = 0;
++	ret90 = cd->hw_ops->send_cmd(cd, &cmd);
++	memset(&cmd, 0, sizeof(cmd));
++	cmd.cmd = 0x91;
++	cmd.len = 5;
++	cmd.data[0] = 0x01;
++	ret91 = cd->hw_ops->send_cmd(cd, &cmd);
++	ret_head = cd->hw_ops->read(cd, cd->ic_info.misc.touch_data_addr,
++				    head, sizeof(head));
++	ret_frame = cd->hw_ops->read(cd, cd->ic_info.misc.frame_data_addr,
++				     &frame, 1);
++	ts_info("exit_raw diag: 0x90=%d 0x91=%d head_read=%d frame_read=%d",
++		ret90, ret91, ret_head, ret_frame);
++	ts_info("exit_raw diag: touch_head %*ph frame0=0x%02x",
++		(int)sizeof(head), head, frame);
++}
++
+ int goodix_rodin_read_frame(struct goodix_ts_core *cd)
+ {
+ 	u8 *frame = get_raw_data_base_common(0);
+@@ -503,6 +536,10 @@ int goodix_rodin_register(struct goodix_ts_core *cd)
+ 	strscpy(param.config_file_name, "rodin_gtp_thp_config.ini", sizeof(param.config_file_name));
+ 	strscpy(param.driver_version, "gt9916-2025.07.24-01", sizeof(param.driver_version));
+ 	goodix_version_read(param.fw_version);
++	/* 01b candidate: return the IC to coordinate mode first and log the
++	 * first header for the controlled test.
++	 */
++	goodix_rodin_exit_raw_diag(cd);
+ 	ret = register_touch_panel_common(cd->bus->dev, 0, &param, &ops);
+ 	if (ret)
+ 		return ret;
