@@ -133,6 +133,15 @@ class CandidateVerify(unittest.TestCase):
         self.assertFalse(receipt["gate"]["staging_modules_ge_min"])
         self.assertTrue(receipt["candidate"])
 
+    def test_wave2_requires_charger_framework_even_with_module_count(self):
+        (self.staging / "mtk_charger_framework.ko").unlink()
+        (self.staging / "unrelated.ko").write_bytes(b"ko")
+        rc, receipt = self.verify(True)
+        self.assertEqual(rc, 1)
+        self.assertTrue(receipt["gate"]["staging_modules_ge_min"])
+        self.assertFalse(receipt["candidate_modules"]["mtk_charger_framework.ko"])
+        self.assertFalse(receipt["gate"]["staging_expected_modules_present"])
+
     def test_default_mode_still_compares_prerelease(self):
         rc, receipt = self.verify(False)
         self.assertEqual(rc, 1)

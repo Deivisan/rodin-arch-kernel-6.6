@@ -56,6 +56,7 @@ abaixo). `vendor/mediatek/kernel_modules` em `90d0aeb855`, sem delta.
 | 7 | patches/0007-bq28z610-bms-fallback-battery.patch | 4a4b6f92ec9d9d1ff039706f4de53ef3f52a3d702d93813ac5fef1643e0f4ef9 |
 | 8 | patches/0008-pstore-ram-core-write-barriers.patch (kernel-6.6) | 9d02adaa0e90c20177d952091967e188ab987a3ab50dcb25fc511af516ef19c9 |
 | 9 | patches/0009-pstore-ram-default-mem-type-noncached.patch (kernel-6.6) | 5d0c6266b063140b5a62255db156e3c8b16595340b8e87ac98c8109493d87b06 |
+| 20 (Wave2) | patches/0020-kdm-charger-online-telemetry.patch (KDM) | 1102e57195ab59ebf9b7ce2875339d0c3664269395ed4071b43afe82d5c0f2f6 |
 | cópia | patches/kdm-rodin-arch.config.overlay-copy | ddc79bbdfc5e964a96b2c5428bc7d408ad633b90c83671224e414e822f67bc66 |
 
 Aplicar 0001–0004 sobre `0f188d1b85` e copiar o overlay reproduz o
@@ -134,12 +135,41 @@ repack de `boot_a` não chega ao kernel. O mesmo blob `fs/pstore/ram.c`
 sequência com `git apply --check`. A config `56a80ff9` (incluindo
 `CONFIG_CMDLINE`) não é alterada.
 
+### Wave2 (#602/#604) — ONLINE somente telemetria
+
+O patch `0020-kdm-charger-online-telemetry.patch` aplica-se **somente ao
+KDM** fixado em `0f188d1b8534e50ea53a56e8793881e30fd358ea`.
+Não aplicar em conjunto com a proposta USB-only anterior. O helper vendor
+`is_charger_exist()` retorna `bool` mas converte `-1` em true quando
+`primary_chg` não existe. USB e master/slave podem então publicar
+`ONLINE=1` sem fonte de alimentação, fazendo o UPower inferir carga.
+
+O getter candidato usa referência fresca ao provider e `power_supply_put`;
+provider/objeto ausente → ENODEV (indisponível, não "cabo desconectado");
+erro/defer/attach inválido → ENODATA (errno no debug ratelimited; o core
+omite ENODEV/ENODATA no uevent). Estados vendor 0,1,2,4,5,6 válidos
+normalizam para 0/1, nunca inferindo PPS de ATTACH_TYPE_TYPEC.
+STATUS/PRESENT, V/I, o helper compartilhado e qualquer controle de
+corrente/tensão/fast-charge permanecem inalterados. O candidato não
+vincula drivers nem conserta carregamento ou USB-PD físicos.
+Esta branch mantém `CONFIG_MTK_CHARGER=m` e exige
+`mtk_charger_framework.ko` no gate candidato (13 nomes exigidos).
+O gate de reprodução byte-a-byte e os hashes de referência histórica
+não são alterados. A integração não autoriza substituir o módulo numa
+coorte em uso; build/ABI offline e HW são fronteiras distintas.
+A bancada focal (base `31be1a97`, prepared outdir e Module.symvers
+compatíveis com a receita) compilou o framework ARM64 via Kbuild;
+220/220 imports resolvidos, 42/42 exports preservados, vermagic/CRC
+compatíveis. O único import novo é `power_supply_put`. Isto constitui
+prova focal offline, não prova de build integral, novo kit ou carga física.
+O gate integral de candidato e a coleta física ainda são necessários.
+
 ### Modo candidato (`RODIN_CANDIDATE=1`)
 
 O padrão (`RODIN_CANDIDATE` ausente/0) mantém o gate byte-a-byte da
 pré-release. Com `RODIN_CANDIDATE=1`:
 - `_config`/`check_config` mostra a paridade com a `.config` publicada como
-  **informativa** e exige que as oito linhas do Patch A estejam na `.config`;
+  **informativa** e exige as oito linhas do Patch A e `CONFIG_MTK_CHARGER=m` na `.config`;
 - `verify` não compara nenhum hash com `pins.json.prerelease`; grava
   `verify.json` com `"candidate": true`, `physical_test: NOT_TESTED` e
   invariantes estruturais (`Image`/`Module.symvers.union`/`module_layout`

@@ -53,6 +53,19 @@ class KernelPatchRegistry(unittest.TestCase):
         self.assertIn("--- a/fs/pstore/ram_core.c", text)
         self.assertIn("+++ b/fs/pstore/ram_core.c", text)
 
+    def test_wave2_charger_patch_scoped_and_pinned_to_kdm(self):
+        name = "0020-kdm-charger-online-telemetry.patch"
+        self.assertIn(name, build.PATCHES)
+        self.assertNotIn(name, build.KERNEL_PATCHES)
+        text = (HERE / "patches" / name).read_text(encoding="utf-8")
+        self.assertEqual([line for line in text.splitlines() if line.startswith("--- a/")],
+                         ["--- a/drivers/power/supply/mtk_charger.c"])
+        self.assertEqual(text.count("-\t\tval->intval = is_charger_exist(info);"), 2)
+        self.assertIn("return -ENODEV;", text)
+        self.assertIn("return -ENODATA;", text)
+        self.assertIn("power_supply_put(primary);", text)
+        self.assertNotIn("mtk_charger_intf.c", text)
+
     def test_0008_not_in_config_or_capture_overlay(self):
         # Omega-2 base (0c8e7608) keeps the 56a80ff9 config; #532 is a
         # source-only patch, never a config/capture change.

@@ -1,0 +1,85 @@
+--- a/drivers/power/supply/mtk_charger.c
++++ b/drivers/power/supply/mtk_charger.c
+@@ -67,6 +67,7 @@
+ #include <linux/hrtimer.h>
+ 
+ #include "mtk_charger.h"
++#include "mtk_chg_type_det.h"
+ #include "mtk_battery.h"
+ #include "bq28z610.h"
+ #include "pmic_voter.h"
+@@ -4495,6 +4496,51 @@
+ 	POWER_SUPPLY_PROP_CURRENT_NOW,
+ };
+ 
++/*
++ * Reporting only: the primary provider may be absent or not yet probed.
++ * The legacy is_charger_exist() folds -1 into bool true. Do not use
++ * that result for public power_supply telemetry or change its callers.
++ */
++static int mt_usb_read_primary_online(union power_supply_propval *val)
++{
++	struct power_supply *primary;
++	union power_supply_propval online = {};
++	int rc;
++
++	primary = power_supply_get_by_name("primary_chg");
++	if (!primary)
++		return -ENODEV;
++
++	rc = power_supply_get_property(primary, POWER_SUPPLY_PROP_ONLINE, &online);
++	power_supply_put(primary);
++	/* ENODATA is omitted from uevents instead of aborting other properties. */
++	if (rc) {
++		pr_debug_ratelimited("primary_chg ONLINE unavailable: %d\n", rc);
++		return -ENODATA;
++	}
++
++	/*
++	 * MT6375's ONLINE getter returns vendor attach_type, not the
++	 * power_supply programmable/PPS enum. Preserve the existing
++	 * boolean reporting for recognized provider states only.
++	 */
++	switch (online.intval) {
++	case ATTACH_TYPE_NONE:
++		val->intval = 0;
++		return 0;
++	case ATTACH_TYPE_PWR_RDY:
++	case ATTACH_TYPE_TYPEC:
++	case ATTACH_TYPE_PD_SDP:
++	case ATTACH_TYPE_PD_DCP:
++	case ATTACH_TYPE_PD_NONSTD:
++		val->intval = 1;
++		return 0;
++	default:
++		pr_debug_ratelimited("primary_chg ONLINE invalid: %d\n", online.intval);
++		return -ENODATA;
++	}
++}
++
+ static int psy_charger_get_property(struct power_supply *psy,
+ 	enum power_supply_property psp, union power_supply_propval *val)
+ {
+@@ -4549,8 +4595,10 @@
+ 			break;
+ 		}
+ 
+-		val->intval = is_charger_exist(info);
+-		break;
++		/* An absent charger object provides no online measurement. */
++		if (IS_ERR_OR_NULL(chg))
++			return -ENODEV;
++		return mt_usb_read_primary_online(val);
+ 	case POWER_SUPPLY_PROP_PRESENT:
+ 		if (chg != NULL)
+ 			val->intval = true;
+@@ -4991,8 +5039,7 @@
+ 			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+ 		break;
+ 	case POWER_SUPPLY_PROP_ONLINE:
+-		val->intval = is_charger_exist(info);
+-		break;
++		return mt_usb_read_primary_online(val);
+ 	case POWER_SUPPLY_PROP_PRESENT:
+ 		if (info != NULL)
+ 			val->intval = true;
