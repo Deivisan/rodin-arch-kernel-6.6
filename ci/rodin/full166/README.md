@@ -57,6 +57,7 @@ abaixo). `vendor/mediatek/kernel_modules` em `90d0aeb855`, sem delta.
 | 8 | patches/0008-pstore-ram-core-write-barriers.patch (kernel-6.6) | 9d02adaa0e90c20177d952091967e188ab987a3ab50dcb25fc511af516ef19c9 |
 | 9 | patches/0009-pstore-ram-default-mem-type-noncached.patch (kernel-6.6) | 5d0c6266b063140b5a62255db156e3c8b16595340b8e87ac98c8109493d87b06 |
 | 20 (Wave2) | patches/0020-kdm-charger-online-telemetry.patch (KDM) | 1102e57195ab59ebf9b7ce2875339d0c3664269395ed4071b43afe82d5c0f2f6 |
+| 21 (Wave2) | patches/0021-kdm-bq28z610-diagnostics.patch (KDM) | efa8514d2c61dd80d65b17a298a171836e7b977a1d05b6b2bc4547ac7e279cde |
 | cópia | patches/kdm-rodin-arch.config.overlay-copy | ddc79bbdfc5e964a96b2c5428bc7d408ad633b90c83671224e414e822f67bc66 |
 
 Aplicar 0001–0004 sobre `0f188d1b85` e copiar o overlay reproduz o
@@ -104,6 +105,33 @@ não o expõe (no `smooth_tracking` o status é inferido pelo sinal de
 `ibat`; no `CAPACITY` o caminho de shutdown delay é preservado como no
 caso de falha original). O patch `0007` também é aplicado no `sync` e
 entra em `PATCHES`/`inputs_sha256`.
+
+### Wave2 (#603) — diagnóstico do gauge, sem modificar segurança
+
+A etiqueta `[XMCHG_NFG1000B]` é definida no próprio driver `bq28z610.c`,
+não identifica um módulo de charger distinto. O módulo-base local da
+coorte `31be1a97`, com SHA igual ao inventory do kit, já contém a sequência
+`battery` → próprio `fg_psy` → `bms`; antes de registrar a psy própria
+o probe pode reportar falta. Persistência após registro necessita
+identidade do módulo instalado e timestamps de boot, sem criar alias
+`battery` (drvdata do manager não é drvdata do gauge).
+
+O patch `0021-kdm-bq28z610-diagnostics.patch` depende de `0007` e muda
+**apenas diagnóstico**: rate limit por callsite (2/60s, contador de
+supressões do kernel) para lookup/MIXDATA1 recorrentes, checksum por
+comando com len/ret, e não registra buffers binários como strings.
+Preserva chamadas I²C/MAC, retornos, propriedades, sinais/unidades,
+thresholds e política elétrica. Compilabilidade focal ARM64 PASS:
+63 imports resolvidos (60 antigos + 3 de logging), 3 exports preservados;
+`CONFIG_XMEXT_TI_GAUGE=m` explicitamente exigido no modo candidato.
+Não altera os pinos de referência histórica.
+
+**Não implantar por este resultado:** a fonte ainda usa dados sem
+sucesso de MAC em `battery_shutdown_vol_update`/identificação OEM;
+o config pinado zera stack, o que não torna dados válidos.
+Correção de controle exige revisão independente do contrato de probe,
+falha e estado prévio, não inventar thresholds ou valores. Observabilidade
+não corrige #603 fisicamente. Coorte integral e HW NOT_TESTED.
 
 ### Patch C (#532) — barreiras no ram_core do kernel-6.6
 

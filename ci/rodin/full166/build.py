@@ -27,6 +27,8 @@ PATCHES = [
     "0007-bq28z610-bms-fallback-battery.patch",
     # Wave2 #602/#604: only the public USB/master/slave ONLINE getters.
     "0020-kdm-charger-online-telemetry.patch",
+    # Wave2 #603: diagnostic rate-limit and evidence only, not gauge policy.
+    "0021-kdm-bq28z610-diagnostics.patch",
 ]
 # Patches for the core kernel-6.6 project (not KDM). Applied to
 # <workspace>/kernel-6.6 during sync, hash-checked and idempotent.
@@ -47,6 +49,7 @@ RELEASE = "6.6.166-android15-8-maybe-dirty-rodin-arch1"
 # prerelease. Default (RODIN_CANDIDATE unset/0) keeps the reproduction gate.
 CANDIDATE_CONFIG = {
     "CONFIG_MTK_CHARGER=m": True,
+    "CONFIG_XMEXT_TI_GAUGE=m": True,
     "CONFIG_MFD_MT6375=m": True,
     "CONFIG_CHARGER_MT6375=m": True,
     "CONFIG_GAUGE_MT6375=m": True,

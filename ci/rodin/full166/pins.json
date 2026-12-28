@@ -28,6 +28,7 @@
     "patches/0008-pstore-ram-core-write-barriers.patch": "9d02adaa0e90c20177d952091967e188ab987a3ab50dcb25fc511af516ef19c9",
     "patches/0009-pstore-ram-default-mem-type-noncached.patch": "5d0c6266b063140b5a62255db156e3c8b16595340b8e87ac98c8109493d87b06",
     "patches/0020-kdm-charger-online-telemetry.patch": "1102e57195ab59ebf9b7ce2875339d0c3664269395ed4071b43afe82d5c0f2f6",
+    "patches/0021-kdm-bq28z610-diagnostics.patch": "efa8514d2c61dd80d65b17a298a171836e7b977a1d05b6b2bc4547ac7e279cde",
     "patches/kdm-rodin-arch.config.overlay-copy": "ddc79bbdfc5e964a96b2c5428bc7d408ad633b90c83671224e414e822f67bc66",
     "source-lock.xml": "db896d0441720540113d96f3917546ad4ad27f905b7a9ae8e0dbe11c02a9af87",
     "reference/full-symvers-inputs.list": "ef5f5300b0a7c238ab149173f27aa9629d2c42e1629ebf2e1a86e9bc52ff35b9",

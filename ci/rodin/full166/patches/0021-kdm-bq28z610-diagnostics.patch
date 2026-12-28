@@ -1,0 +1,154 @@
+diff --git a/drivers/power/supply/bq28z610.c b/drivers/power/supply/bq28z610.c
+index ba6144a..848f2f4 100644
+--- a/drivers/power/supply/bq28z610.c
++++ b/drivers/power/supply/bq28z610.c
+@@ -29,6 +29,7 @@
+ #include <linux/regmap.h>
+ #include <linux/random.h>
+ #include <linux/ktime.h>
++#include <linux/ratelimit.h>
+ #include <linux/gpio.h>
+ #include <linux/of_gpio.h>
+ #include <linux/pinctrl/consumer.h>
+@@ -64,6 +65,17 @@ do {								\
+ 			printk(KERN_ERR "" fmt, ##__VA_ARGS__);	\
+ } while (0)
+ 
++/* Recurring diagnostics only: retain the first two errors per minute,
++ * then emit kernel ratelimit suppression counts. Ordinary failures stay
++ * unthrottled. No I2C, policy, property or return value changes.
++ */
++#define fg_err_slow(bq, fmt, ...)                         \
++do {                                                     \
++	static DEFINE_RATELIMIT_STATE(_rs, 60 * HZ, 2);   \
++	if (log_level >= 0 && __ratelimit(&_rs))          \
++		dev_err((bq)->dev, fmt, ##__VA_ARGS__);    \
++} while (0)
++
+ static struct regmap_config fg_regmap_config = {
+ 	.reg_bits  = 8,
+ 	.val_bits  = 8,
+@@ -222,7 +234,13 @@ static int fg_mac_read_block(struct bq_fg_chip *bq, u16 cmd, u8 *buf, u8 len)
+ 
+ 	cksum_calc = fg_checksum(t_buf, t_len - 2);
+ 	if (cksum_calc != cksum) {
+-		fg_err("%s failed to checksum\n", bq->log_tag);
++		/* MIXDATA1 is periodic; other commands retain all errors. */
++		if (cmd == FG_MAC_CMD_MIXDATA1)
++			fg_err_slow(bq, "%s failed to checksum cmd=0x%04x raw_len=%u checked_len=%u calc=0x%02x recv=0x%02x ret=1\n",
++				bq->log_tag, cmd, t_buf[35], t_len, cksum_calc, cksum);
++		else
++			fg_err("%s failed to checksum cmd=0x%04x raw_len=%u checked_len=%u calc=0x%02x recv=0x%02x ret=1\n",
++				bq->log_tag, cmd, t_buf[35], t_len, cksum_calc, cksum);
+ 		return 1;
+ 	}
+ 
+@@ -1127,9 +1145,13 @@ static bool battery_get_psy(struct bq_fg_chip *bq)
+ 	if (!bq->batt_psy)
+ 		bq->batt_psy = bq->fg_psy ? bq->fg_psy : power_supply_get_by_name("bms");
+ 	if (!bq->batt_psy) {
+-		fg_err("%s failed to get batt_psy", bq->log_tag);
++		fg_err_slow(bq, "%s failed to get batt_psy (battery and bms unavailable; self_registered=%d)\n",
++			bq->log_tag, !IS_ERR_OR_NULL(bq->fg_psy));
+ 		return false;
+ 	}
++	if (bq->batt_psy == bq->fg_psy && !IS_ERR_OR_NULL(bq->fg_psy))
++		dev_info_once(bq->dev, "%s battery psy absent, own bms fallback selected (STATUS unavailable)\n",
++			bq->log_tag);
+ 	return true;
+ }
+ 
+@@ -1271,9 +1293,10 @@ static void battery_shutdown_vol_update(struct bq_fg_chip *bq)
+ 			/* read count */
+ 			ret = fg_mac_read_block(bq, FG_MAC_CMD_MIXDATA1, t_buf, 32);
+ 			if (ret) {
+-				fg_info("failed to get FG_MAC_CMD_MIXDATA1\n");
++				fg_err_slow(bq, "%s failed to get FG_MAC_CMD_MIXDATA1 ret=%d\n",
++					bq->log_tag, ret);
+ 			} else {
+-				fg_err("%s: FG_MAC_CMD_MIXDATA1: %s\n", __func__, t_buf);
++				fg_dbg("%s: FG_MAC_CMD_MIXDATA1 read succeeded\n", __func__);
+ 			}
+ 			count_3v0 = t_buf[9] << 8 | t_buf[8];
+ 			count_3v2 = t_buf[11] << 8 | t_buf[10];
+@@ -1308,8 +1331,12 @@ static void battery_shutdown_vol_update(struct bq_fg_chip *bq)
+ 			}
+ 
+ 			ret = fg_mac_read_block(bq, FG_MAC_CMD_MIX_TERM_VOLT, t_buf, 2);
+-			fg_info("%s:dynamic_shutdown_vol t_buf[0]=0x%02x t_buf[1]=0x%02x FG_MAC_CMD_MIX_TERM_VOLT=%d\n", __func__,
+-					t_buf[0], t_buf[1], t_buf[1] << 8 | t_buf[0]);
++			if (ret)
++				fg_err("%s failed to read FG_MAC_CMD_MIX_TERM_VOLT ret=%d\n",
++					bq->log_tag, ret);
++			else
++				fg_info("%s:dynamic_shutdown_vol t_buf[0]=0x%02x t_buf[1]=0x%02x FG_MAC_CMD_MIX_TERM_VOLT=%d\n", __func__,
++						t_buf[0], t_buf[1], t_buf[1] << 8 | t_buf[0]);
+ 		}
+ 	} else {
+ 		shutdown_vol = 3200;
+@@ -1616,7 +1643,7 @@ static void fg_update_status(struct bq_fg_chip *bq)
+ 	fg_err("%s fg_update rsoc=%d, raw_soc=%d, vbat=%d, cycle_count=%d\n", __func__, bq->rsoc, bq->raw_soc, bq->vbat, bq->cycle_count);
+ 
+ 	if (!battery_get_psy(bq)) {
+-		fg_err("%s fg_update failed to get battery psy\n", bq->log_tag);
++		fg_err_slow(bq, "%s fg_update failed to get battery psy (monitor)\n", bq->log_tag);
+ 		bq->ui_soc = bq->rsoc;
+ 		return;
+ 	} else {
+@@ -2640,7 +2667,7 @@ static int fg_get_property(struct power_supply *psy, enum power_supply_property
+ 			if (val->intval <= 1 && !bq->vbatt_empty) {
+ 				tem = bq->tbat;
+ 				if (!battery_get_psy(bq)) {
+-					fg_err("%s get capacity failed to get battery psy\n", bq->log_tag);
++					fg_err_slow(bq, "%s get capacity failed to get battery psy\n", bq->log_tag);
+ 					break;
+ 				} else if (bq->batt_psy == bq->fg_psy) {
+ 					/* "bms" fallback does not expose STATUS */
+@@ -2692,7 +2719,7 @@ static int fg_get_property(struct power_supply *psy, enum power_supply_property
+ 			break;
+ 		}
+ 		if (!battery_get_psy(bq)) {
+-			fg_err("%s fg_update failed to get battery psy\n", bq->log_tag);
++			fg_err_slow(bq, "%s fg_update failed to get battery psy (TEMP property)\n", bq->log_tag);
+ 		} else if (bq->batt_psy != bq->fg_psy) {
+ 			bm = (struct mtk_battery_manager *)power_supply_get_drvdata(bq->batt_psy);
+ 			gm = bm ? bm->gm1 : NULL;
+@@ -3476,10 +3503,9 @@ static int fg_check_device(struct bq_fg_chip *bq)
+ 	/* FG EEPROM Coding Rule V0.04 Update */
+ 	ret = fg_mac_read_block(bq, FG_MAC_CMD_MANU_NAME, data, 32);
+ 	if (ret) {
+-		fg_info("%s: failed to get FG_MAC_CMD_MANU_NAME, ret=%d\n", __func__,ret);
+-		fg_err("%s: FG_MAC_CMD_MANU_NAME: %s\n", __func__, data);
++		fg_err("%s: failed to get FG_MAC_CMD_MANU_NAME, ret=%d\n", __func__, ret);
+ 	} else {
+-		fg_err("%s: FG_MAC_CMD_MANU_NAME: %s\n", __func__, data);
++		fg_dbg("%s: FG_MAC_CMD_MANU_NAME read succeeded\n", __func__);
+ 	}
+ 
+ 	if (!strncmp(data, "MI", 2)) {
+@@ -3542,10 +3568,9 @@ static int fg_check_device(struct bq_fg_chip *bq)
+ 
+ 	ret = fg_mac_read_block(bq, FG_MAC_CMD_DEVICE_CHEM, data, 32);
+ 	if (ret) {
+-		fg_info("failed to get FG_MAC_CMD_DEVICE_CHEM\n");
+-		fg_err("%s: FG_MAC_CMD_DEVICE_CHEM: %s\n", __func__, data);
++		fg_err("%s: failed to get FG_MAC_CMD_DEVICE_CHEM ret=%d\n", __func__, ret);
+ 	} else {
+-		fg_err("%s: FG_MAC_CMD_DEVICE_CHEM: %s\n", __func__, data);
++		fg_dbg("%s: FG_MAC_CMD_DEVICE_CHEM read succeeded\n", __func__);
+ 	}
+ 
+ 	if (!strncmp(&data[1], "L", 1) && bq->device_name != BQ_FG_UNKNOWN) {
+@@ -3568,10 +3593,9 @@ static int fg_check_device(struct bq_fg_chip *bq)
+ 
+ 	ret = fg_mac_read_block(bq, FG_MAC_CMD_DEVICE_NAME, data, 32);
+ 	if (ret) {
+-		fg_err("failed to get FG_MAC_CMD_DEVICE_NAME\n");
+-		fg_err("%s: FG_MAC_CMD_DEVICE_NAME: %s\n", __func__, data);
++		fg_err("%s: failed to get FG_MAC_CMD_DEVICE_NAME ret=%d\n", __func__, ret);
+ 	} else {
+-		fg_err("%s: FG_MAC_CMD_DEVICE_NAME: %s\n", __func__, data);
++		fg_dbg("%s: FG_MAC_CMD_DEVICE_NAME read succeeded\n", __func__);
+ 	}
+ 
+ 	return ret;

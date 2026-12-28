@@ -66,6 +66,27 @@ class KernelPatchRegistry(unittest.TestCase):
         self.assertIn("power_supply_put(primary);", text)
         self.assertNotIn("mtk_charger_intf.c", text)
 
+    def test_wave2_gauge_logging_patch_scope_and_order(self):
+        name = "0021-kdm-bq28z610-diagnostics.patch"
+        self.assertGreater(build.PATCHES.index(name),
+                           build.PATCHES.index("0007-bq28z610-bms-fallback-battery.patch"))
+        self.assertNotIn(name, build.KERNEL_PATCHES)
+        self.assertTrue(build.CANDIDATE_CONFIG["CONFIG_XMEXT_TI_GAUGE=m"])
+        text = (HERE / "patches" / name).read_text(encoding="utf-8")
+        self.assertEqual([line for line in text.splitlines() if line.startswith("--- a/")],
+                         ["--- a/drivers/power/supply/bq28z610.c"])
+        self.assertIn("DEFINE_RATELIMIT_STATE(_rs, 60 * HZ, 2)", text)
+        self.assertIn("FG_MAC_CMD_MIXDATA1 ret=%d", text)
+        self.assertIn("battery psy absent, own bms fallback selected", text)
+        # Neither I2C nor shutdown policy calls or state mutations are changed.
+        changed = [ln[1:].strip() for ln in text.splitlines()
+                   if ln.startswith(("+", "-")) and not ln.startswith(("+++", "---"))]
+        for ln in changed:
+            self.assertFalse(ln.startswith(("ret = fg_mac_", "power_supply_changed(",
+                                            "shutdown_vol =", "count =", "return ")),
+                             ln)
+            self.assertNotRegex(ln, r"^(?:bq->\w+|data\[.+?\]|buf\[.+?\])\s*=(?!=)")
+
     def test_0008_not_in_config_or_capture_overlay(self):
         # Omega-2 base (0c8e7608) keeps the 56a80ff9 config; #532 is a
         # source-only patch, never a config/capture change.
