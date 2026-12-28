@@ -1,0 +1,171 @@
+--- a/drivers/input/touchscreen/GT9916R/goodix_brl_hw.c
++++ b/drivers/input/touchscreen/GT9916R/goodix_brl_hw.c
+@@ -343,6 +343,96 @@
+ 	return 0;
+ }
+ 
++/*
++ * Backoff de IRQ storm por header-zero (rodin, GT9916R).
++ *
++ * Mitigacao de custo, nao conserto do toque: apos 8 headers zero
++ * seguidos a IRQ e desligada e religada por delayed_work em 100 ms,
++ * dobrando ate 2 s. Header valido zera streak e delay. Latencia do
++ * primeiro toque real apos headers zero: ate a janela corrente.
++ *
++ * Balanceamento: so via hw_ops->irq_enable(), que guarda o atomico
++ * irq_enabled em brl_irq_enbale(). disable_irq() cru aqui quebraria
++ * o par suspend/resume e o remove.
++ */
++#define GOODIX_ZERO_HDR_THRESHOLD	8
++#define GOODIX_ZERO_HDR_DELAY_MS	100
++#define GOODIX_ZERO_HDR_MAX_MS		2000
++#define GOODIX_ZERO_HDR_HEAD_LEN	8	/* == IRQ_EVENT_HEAD_LEN */
++
++static void goodix_zero_hdr_work(struct work_struct *work)
++{
++	struct goodix_ts_core *cd = container_of(to_delayed_work(work),
++			struct goodix_ts_core, zero_hdr_work);
++
++	if (!cd->zero_hdr_irq_off || atomic_read(&cd->suspended)) {
++		/* suspend/remove assumiram a IRQ; nao religar aqui. */
++		cd->zero_hdr_irq_off = false;
++		return;
++	}
++	cd->zero_hdr_irq_off = false;
++	cd->hw_ops->irq_enable(cd, true);
++}
++
++void goodix_zero_hdr_init(struct goodix_ts_core *cd)
++{
++	cd->zero_hdr_streak = 0;
++	cd->zero_hdr_delay_ms = GOODIX_ZERO_HDR_DELAY_MS;
++	cd->zero_hdr_irq_off = false;
++	INIT_DELAYED_WORK(&cd->zero_hdr_work, goodix_zero_hdr_work);
++}
++
++/* Suspend/remove: cancela o work e devolve a IRQ aos caminhos donos. */
++void goodix_zero_hdr_stop(struct goodix_ts_core *cd)
++{
++	cancel_delayed_work_sync(&cd->zero_hdr_work);
++	cd->zero_hdr_irq_off = false;
++	cd->zero_hdr_streak = 0;
++	cd->zero_hdr_delay_ms = GOODIX_ZERO_HDR_DELAY_MS;
++}
++
++static void goodix_zero_hdr_account(struct goodix_ts_core *cd, bool quiet)
++{
++	unsigned int delay;
++
++	if (!quiet) {
++		cd->zero_hdr_streak = 0;
++		cd->zero_hdr_delay_ms = GOODIX_ZERO_HDR_DELAY_MS;
++		return;
++	}
++	if (++cd->zero_hdr_streak < GOODIX_ZERO_HDR_THRESHOLD ||
++	    cd->zero_hdr_irq_off)
++		return;
++	delay = cd->zero_hdr_delay_ms;
++	cd->zero_hdr_delay_ms = min_t(unsigned int, delay * 2, GOODIX_ZERO_HDR_MAX_MS);
++	cd->zero_hdr_irq_off = true;
++	/* Desligar antes de agendar: o work nunca religa antes da hora. */
++	cd->hw_ops->irq_enable(cd, false);
++	schedule_delayed_work(&cd->zero_hdr_work, msecs_to_jiffies(delay));
++	ts_info("zero-header backoff: irq off %u ms (streak %u)\n",
++		delay, cd->zero_hdr_streak);
++}
++
++static void goodix_zero_hdr_note(struct goodix_ts_core *cd,
++				 const u8 *head)
++{
++	unsigned int i;
++
++	for (i = 0; i < GOODIX_ZERO_HDR_HEAD_LEN; i++) {
++		if (head[i]) {
++			goodix_zero_hdr_account(cd, false);
++			return;
++		}
++	}
++	goodix_zero_hdr_account(cd, true);
++}
++
++/* Caminho raw (raw_enabled=true no .166): conta IRQ sem frame valido. */
++void goodix_zero_hdr_note_raw(struct goodix_ts_core *cd, bool valid)
++{
++	goodix_zero_hdr_account(cd, !valid);
++}
++
+ static int brl_read(struct goodix_ts_core *cd, unsigned int addr,
+ 		unsigned char *data, unsigned int len)
+ {
+@@ -1392,7 +1482,10 @@
+ 	/* Never replay a previous IRQ on an empty, checksum-valid header. */
+ 	ts_event->event_type = 0;
+ 	if (READ_ONCE(cd->raw_enabled) && !atomic_read(&cd->suspended)) {
+-		return goodix_rodin_read_frame(cd);
++		int raw_ret = goodix_rodin_read_frame(cd);
++
++		goodix_zero_hdr_note_raw(cd, raw_ret == 0);
++		return raw_ret;
+ 	}
+ 
+ 	struct goodix_ts_hw_ops *hw_ops = cd->hw_ops;
+@@ -1436,6 +1529,7 @@
+ 			return -EINVAL;
+ 		}
+ 	}
++	goodix_zero_hdr_note(cd, pre_buf);
+ 	large_touch_status = pre_buf[2];
+ 	event_status = pre_buf[0];
+ 	ts_debug("event_status = %d\n", event_status);
+--- a/drivers/input/touchscreen/GT9916R/goodix_ts_core.c
++++ b/drivers/input/touchscreen/GT9916R/goodix_ts_core.c
+@@ -2135,6 +2135,7 @@
+ 	 */
+ 	goodix_ts_blocking_notify(NOTIFY_SUSPEND, NULL);
+ 
++	goodix_zero_hdr_stop(core_data);
+ 	hw_ops->irq_enable(core_data, false);
+ 	/* inform external module */
+ 	mutex_lock(&goodix_modules.mutex);
+@@ -4209,6 +4210,7 @@
+ 	core_data->fod_status = -1;
+ #endif
+ 	init_completion(&core_data->pm_resume_completion);
++	goodix_zero_hdr_init(core_data);
+ 	device_init_wakeup(&pdev->dev, 1);
+ 	if(core_data->init_stage < CORE_INIT_STAGE2)
+ 		core_data->init_stage = CORE_INIT_STAGE1;
+@@ -4252,6 +4254,9 @@
+ 	if (core_data->init_stage >= CORE_INIT_STAGE2) {
+ 		hw_ops->irq_enable(core_data, false);
+ 		synchronize_irq(core_data->irq);
++		goodix_zero_hdr_stop(core_data);
++		/* o work cancelado pode ter religado durante o sync */
++		hw_ops->irq_enable(core_data, false);
+ 	}
+ 	if (core_data->common_registered) {
+ 		unregister_touch_panel_common(0);
+--- a/drivers/input/touchscreen/GT9916R/goodix_ts_core.h
++++ b/drivers/input/touchscreen/GT9916R/goodix_ts_core.h
+@@ -766,6 +766,11 @@
+ 	int report_rate;
+ 	bool tp_pm_suspend;
+ 	struct completion pm_resume_completion;
++	/* backoff de IRQ por header-zero (mitigacao, ver goodix_brl_hw.c) */
++	unsigned int zero_hdr_streak;
++	unsigned int zero_hdr_delay_ms;
++	bool zero_hdr_irq_off;
++	struct delayed_work zero_hdr_work;
+ 	struct notifier_block notifier;
+ };
+ 
+@@ -928,6 +933,9 @@
+ int goodix_rodin_gesture(struct goodix_ts_core *cd);
+ int goodix_short_open_test(void);
+ int goodix_ts_irq_setup(struct goodix_ts_core *core_data);
++void goodix_zero_hdr_init(struct goodix_ts_core *cd);
++void goodix_zero_hdr_stop(struct goodix_ts_core *cd);
++void goodix_zero_hdr_note_raw(struct goodix_ts_core *cd, bool valid);
+ void goodix_sleep_to_gesture(struct goodix_ts_core *cd);
+ int goodix_rodin_register(struct goodix_ts_core *cd);
+ int goodix_rodin_read_frame(struct goodix_ts_core *cd);

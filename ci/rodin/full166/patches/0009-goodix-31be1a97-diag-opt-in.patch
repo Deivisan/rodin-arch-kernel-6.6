@@ -1,0 +1,26 @@
+diff --git a/drivers/input/touchscreen/GT9916R/goodix_rodin.c b/drivers/input/touchscreen/GT9916R/goodix_rodin.c
+index ea984c6..f162b4a 100644
+--- a/drivers/input/touchscreen/GT9916R/goodix_rodin.c
++++ b/drivers/input/touchscreen/GT9916R/goodix_rodin.c
+@@ -40,6 +40,11 @@ static int goodix_raw_enable(int enable)
+ 	return ret;
+ }
+ 
++static bool goodix_rodin_diag_enable = false;
++module_param(goodix_rodin_diag_enable, bool, 0444);
++MODULE_PARM_DESC(goodix_rodin_diag_enable,
++		 "Enable Goodix 01b exit-raw diagnostic probe (default: off)");
++
+ /* 01b controlled test (candidate): send the IC back to coordinate mode
+  * before the first touch_data_addr read and log what comes back.  The
+  * exact BerlinD THP payload is not confirmed: goodix_raw_enable() uses
+@@ -55,6 +60,9 @@ static void goodix_rodin_exit_raw_diag(struct goodix_ts_core *cd)
+ 	u8 frame = 0;
+ 	int ret90, ret91, ret_head, ret_frame;
+ 
++	if (!goodix_rodin_diag_enable)
++		return;
++
+ 	cmd.data[0] = 1;
+ 	cmd.data[1] = 0;
+ 	ret90 = cd->hw_ops->send_cmd(cd, &cmd);

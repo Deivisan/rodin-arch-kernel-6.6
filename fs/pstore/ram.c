@@ -55,10 +55,10 @@ module_param(mem_size, ulong, 0400);
 MODULE_PARM_DESC(mem_size,
 		"size of reserved RAM used to store oops/panic logs");
 
-static unsigned int mem_type;
+static unsigned int mem_type = 1;
 module_param(mem_type, uint, 0400);
 MODULE_PARM_DESC(mem_type,
-		"memory type: 0=write-combined (default), 1=unbuffered, 2=cached");
+		"memory type: 0=write-combined, 1=unbuffered (default), 2=cached");
 
 static int ramoops_max_reason = -1;
 module_param_named(max_reason, ramoops_max_reason, int, 0400);

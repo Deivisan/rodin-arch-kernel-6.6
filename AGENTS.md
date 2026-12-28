@@ -1,3 +1,9 @@
+# Rodin 6.6.166-wave1
+
+Nesta linha use [a receita consolidada](ci/rodin/full166/README.md).
+Não executar sync da .143 nem buscar projetos avulsos. Build-only, HW0.
+A seção .143 abaixo é histórica; preservam-se as regras de segurança.
+
 # Kernel Arch1 do rodin — guia para agentes
 
 Este repo é o kernel do Arch Linux ARM no POCO X7 Pro (rodin, MT6899):

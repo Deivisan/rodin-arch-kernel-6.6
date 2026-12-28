@@ -1,0 +1,15 @@
+--- a/drivers/input/touchscreen/GT9916R/goodix_brl_hw.c
++++ b/drivers/input/touchscreen/GT9916R/goodix_brl_hw.c
+@@ -1549,8 +1549,11 @@
+ 			ts_event->request_code = REQUEST_TYPE_CONFIG;
+ 		else if (pre_buf[2] == BRL_REQUEST_CODE_RESET)
+ 			ts_event->request_code = REQUEST_TYPE_RESET;
+-		else
++		else {
++			/* Do not replay a prior reset/config on a reused event. */
++			ts_event->request_code = 0;
+ 			ts_debug("unsupported request code 0x%x", pre_buf[2]);
++		}
+ 	}
+ 	if (event_status & GOODIX_GESTURE_EVENT){
+ 		ts_event->event_type = EVENT_GESTURE;

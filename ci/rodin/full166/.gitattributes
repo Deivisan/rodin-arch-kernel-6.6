@@ -1,0 +1,2 @@
+# Preserve literal diff context (space + tab, empty context) of pinned Arch patches.
+patches/*-goodix-31be*.patch -whitespace -text

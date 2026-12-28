@@ -31,7 +31,12 @@
     "source-lock.xml": "db896d0441720540113d96f3917546ad4ad27f905b7a9ae8e0dbe11c02a9af87",
     "reference/full-symvers-inputs.list": "ef5f5300b0a7c238ab149173f27aa9629d2c42e1629ebf2e1a86e9bc52ff35b9",
     "reference/fingerprints-v1.json": "fa4f867bf3c62367d87caed56ca4e7a0ea192918b779dd4fc0aa16ea548944d7",
-    "reference/config.txt": "56a80ff9461cd50c04a64c2927e84928940b4ba585a9a3394dafa76c2ccfb698"
+    "reference/config.txt": "56a80ff9461cd50c04a64c2927e84928940b4ba585a9a3394dafa76c2ccfb698",
+    "patches/0007-goodix-31be1a97-stop-diag-on-error.patch": "e1dceedff9df149c19b5777eb69f97f5537508466bcba29a9859be03014ca489",
+    "patches/0008-goodix-31be1a97-clear-stale-event.patch": "a78df0d6ab783b12ce676c4f8f82ced5d954957418db7b1e3559e776fd5e6036",
+    "patches/0009-goodix-31be1a97-diag-opt-in.patch": "cc09a844d97dd62131764ed99a4a6781114a3d14aa361815dfafd5078d278eab",
+    "patches/0010-goodix-31be1a97-backoff-rebased.patch": "d2d64e3429c2327aa34452b439d4c3dd25c3ff5e52c6c8da7545c24ef33516d9",
+    "patches/0011-goodix-31be1a97-clear-unsupported-request.patch": "bea713182625626c045a719c459a1337db90dafdc564deab77414cae6fb95239"
   },
   "prerelease": {
     "tag": "kernel-6.6.166-full-nao-testado",
@@ -51,5 +56,59 @@
     "kernel-6.6/kernel/configs/rodin-arch.config": "f96e53b991dd27cd170a184baa17d053fd9bbd36e64dfa5e1ba6cd7e8e8f1eb1"
   },
   "sources_tree": "b906d3cd608c27ae9ab1fb5ed41806752f2ef106",
-  "publication": "snapshot commit on top of 1eb32f7a5; local full-history equivalent 740722d3b1ef594f83707fa9b0d8177d36e18bcc has the same tree"
+  "publication": "snapshot commit on top of 1eb32f7a5; local full-history equivalent 740722d3b1ef594f83707fa9b0d8177d36e18bcc has the same tree",
+  "wave1": {
+    "profile": "6.6.166-wave1",
+    "trees": {
+      "build/kernel": "a12b4988f98429221fa1febfc0129a38915aef5f",
+      "build/bazel_mgk_rules": "d72d6143e4ca95cf324dff5ccc5eaff3402b94e4",
+      "build/bazel_common_rules": "62adeeb2125f7e9bcd554528d55b38280e776b8a",
+      "kernel/configs": "02b77e2a4c89e19179030f72105d2d9c9e554b97",
+      "common-modules/wonder": "247d24d8dda45624212c6656e725a647ccd1927d",
+      "common-modules/trusty": "a9248fef41c9a1cd6669a8fe95fc1ead16adb02f",
+      "common-modules/virtio-media": "950a8fa2d737a9bc1b2a918d6ce1b68efb060097",
+      "common-modules/virtual-device": "0c5eb4f121671ca08e46ec6edff2c4ce8d10313d",
+      "prebuilts/clang/host/linux-x86": "a5ba2fe51e2ddf428e12b9bc013e9e96c0521d15",
+      "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8": "6db9c90992138349f32e8e29d2a7207dd87cea58",
+      "prebuilts/build-tools": "9a909ef225d121939c77772c05f523d3bc630e66",
+      "prebuilts/clang-tools": "db385056c0bcb5e3cf89e79e86a3256ee376b297",
+      "prebuilts/kernel-build-tools": "5b038078deabb559e2dc392510385db6fb5838c4",
+      "prebuilts/rust": "8bf39798c928f272ca88658a9bf5e089f22a01d5",
+      "tools/mkbootimg": "f4914bb90e8c68de25f0fabb021e00fc126b73b2",
+      "prebuilts/jdk/jdk11": "249e8598ff73ce2f54f3aef21a5eac1b4cbbf738",
+      "prebuilts/ndk-r26": "d2deeb7f53b4f98de8f738f572d213ba1f7e37d8",
+      "external/libcap-ng": "6a6715c842555e8921762be034c29526ce8edfa8",
+      "external/libcap": "c080b93bec7b3f5843b1a7008f2abededb27ffe1",
+      "external/bazel-skylib": "ff4f2948d51ace255426885412990bc9489474cb",
+      "external/bazelbuild-bazel-central-registry": "ba37a3bec581b913ab4e651ca177ba0205d21358",
+      "external/bazelbuild-platforms": "52f475abdac0c030d9740f8a6d333456d693dd15",
+      "external/bazelbuild-apple_support": "e2c4bbeb184f0be8b3b7b1603fc3f5f5110234cc",
+      "external/bazelbuild-rules_cc": "84236306d9322ff9cc3d3fbd45bbf1391c4250e2",
+      "external/bazelbuild-rules_java": "bbcbc6947dcfb0db5620b5551499cd6c21befd61",
+      "external/bazelbuild-rules_license": "39314478665e3c080e3df6fe4a97609182f089b5",
+      "external/bazelbuild-rules_pkg": "ff0382b606ff284a465fb620254e4cae9c25b734",
+      "external/bazelbuild-rules_python": "a701fe110ba2e4dac2a58ff41f705fcb99575cb1",
+      "external/python/absl-py": "43142271eee9dca918030c3217fdcc1f4c9f5318",
+      "external/lz4": "3ea9be4f6e085b404fa4c96e7c47ac973a6b2b46",
+      "external/pigz": "4518a732625ae080b8656fcc05ecb46779fb5eb3",
+      "external/toybox": "217fde674e180888708363dd2af335465fb0064e",
+      "external/zlib": "ad4c8da28e495ff4c306bc3b4cca6070dbe3e1a3",
+      "external/zopfli": "e0025a0ae967935ec8c3f00af7f9bae5dab5b6c0",
+      "kernel_device_modules-6.6": "509a068751872d2a8527212e96b06b2f92a32d9b",
+      "vendor/mediatek/kernel_modules": "05a8e0dc2056ba6d024fcae02fe714b196840303"
+    },
+    "effective_sha256": {
+      "kernel_device_modules-6.6/drivers/input/touchscreen/GT9916R/goodix_brl_hw.c": "9397f19c1239a15d5e42c2a11ebfe3a721ed5b52380d374efcacec1e059c05ad",
+      "kernel_device_modules-6.6/drivers/input/touchscreen/GT9916R/goodix_rodin.c": "031ff81bccd1f716d2d58170faba6d92b3b4890b0618b43c4b2aeb7d5a194b87",
+      "kernel_device_modules-6.6/drivers/input/touchscreen/GT9916R/goodix_ts_core.c": "19309d01033d3647b77f472cc45511c812b147716ec8ba36f8f9995ec1aaeccb",
+      "kernel_device_modules-6.6/drivers/input/touchscreen/GT9916R/goodix_ts_core.h": "dd3e756ce2bfdf7d2c594e861fd52d9d199c1bef364f254b3bb24fd816568ae6",
+      "kernel-6.6/fs/pstore/ram.c": "0f9ba233805fd1cabff43f80662b227e7e7c829c6668eeda23b05468e64604cb",
+      "kernel-6.6/fs/pstore/ram_core.c": "fa84de0d371e415e8fffde00227a19740aae6b290840babb2385dc37f3458a74",
+      "kernel_device_modules-6.6/drivers/power/supply/bq28z610.c": "3927227cb68da14977bac3764877aed7a4c74eb8c2cdd00a25dbac16750202af",
+      "kernel_device_modules-6.6/drivers/ufs/ufs-mediatek-rpmb.c": "d2d64d8979c75eb5a0535fcc4f02c62221756336f662fe799ae19e0999b43602",
+      "kernel_device_modules-6.6/drivers/phy/mediatek/phy-mtk-ufs.c": "a905a9ccdcf4e5261abc7689986d6a7acbc8344a76d4060b446feac04747061d",
+      "kernel_device_modules-6.6/drivers/cpufreq/mediatek-cpufreq-hw_main.c": "08bfc892b5255ce845d795e78d0dbb63569cce7ed86f24dbcd5eaada3fe70e19",
+      "kernel_device_modules-6.6/kernel/configs/rodin-arch.config": "ddc79bbdfc5e964a96b2c5428bc7d408ad633b90c83671224e414e822f67bc66"
+    }
+  }
 }

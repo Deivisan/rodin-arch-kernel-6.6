@@ -5,6 +5,35 @@ locks nem workflows existentes. Somente build: nada aqui acessa o aparelho,
 partições ou carrega módulos. A prerelease
 `kernel-6.6.166-full-nao-testado` é **NÃO TESTADA** em hardware.
 
+## 6.6.166-wave1 — distribuição única
+
+A fonte pública contém o kernel completo, pstore 0008/0009 já aplicado e a
+receita. A distribuição privada reúne essa árvore, KDM, vendor, Kleaf, Clang,
+Bazel e os demais insumos em **um** Git sem remotos, submódulos ou históricos
+dos doadores. Não publicar prebuilts de terceiros sem validar redistribuição.
+O checkout público sozinho **não** substitui a distribuição. Os 37 registros
+XML servem de proveniência e manifesto Kleaf, não são uma fila de downloads.
+
+O mantenedor exporta uma vez, de uma árvore de objetos locais pinados ou
+da distribuição anterior com os mesmos trees finais (inclusive KDM):
+
+```bash
+umask 077
+python3 -B ci/rodin/full166/wave1.py "$DOADORES" "$DESTINO/wave1.bundle"
+```
+
+O exportador não lê alterações locais dos doadores. Guardar SHA-256 do pacote,
+commit de distribuição e do kernel fora do pacote. Para o consumidor, usar
+o restaurador pinado `tools/rodin_kernel_166.py` do Arch. Sem pacote nem
+checkout válido, parar. Não sobrescrever o cache legado. As cinco correções
+GT9916R da série 31be (0007–0011) entram **depois** de 0005/0006 e do BMS;
+o diagnóstico é opt-in e o backoff de IRQ continua ativo. Nada autoriza carga.
+Os gates exigem também DRM, O10 (duas variantes), backlight, Mali, VKMS e
+toque. Não são prova de OLED aceso, retenção, contato ou boot.
+O nome Wave 1 identifica a distribuição, não muda `uname -r` nem autoriza
+reuso de módulos. Capture `4b622df6` (debug e log maior) e CFS-off
+`c90875ff` são experimentos separados, não o controle desta geração.
+
 ## Proveniência das fontes (commit 0e0e6f04feef8ffa96e79326b1dbb5fafdce1308)
 
 Commit snapshot sobre 1eb32f7a5 (a arch-lts-6.6.143 e um snapshot esmagado). A arvore e identica a do commit local de historico completo 740722d3b1ef594f83707fa9b0d8177d36e18bcc (tree b906d3cd608c27ae9ab1fb5ed41806752f2ef106).
@@ -101,13 +130,13 @@ protegem o fallback: não tratam o `drv_data` do `bms` como
 `mtk_battery_manager`, não pedem `POWER_SUPPLY_PROP_STATUS` a um psy que
 não o expõe (no `smooth_tracking` o status é inferido pelo sinal de
 `ibat`; no `CAPACITY` o caminho de shutdown delay é preservado como no
-caso de falha original). O patch `0007` também é aplicado no `sync` e
+caso de falha original). O patch `0007` é aplicado na exportação e
 entra em `PATCHES`/`inputs_sha256`.
 
 ### Patch C (#532) — barreiras no ram_core do kernel-6.6
 
 O patch `0008-pstore-ram-core-write-barriers.patch` é aplicado no projeto
-`kernel-6.6` (não no KDM) pela lista `KERNEL_PATCHES` do `sync`, com hash
+`kernel-6.6` (não no KDM) já incorporado ao kernel (`KERNEL_PATCHES` registra a origem), com hash
 em `pins.json` e verificação reversa para idempotência. Ele adiciona
 `mb()` (`dsb sy` no arm64) após a atualização de header/payload em
 `persistent_ram_write`, `persistent_ram_write_user` e
@@ -161,10 +190,9 @@ argumento `reply_len` de `bsg_setup_queue()` em
 ## Comando local
 
 ```bash
-git clone --branch arch-lts-6.6.166-full https://github.com/Deivisan/rodin-arch-kernel-6.6.git recipe
-cd recipe
-R=$PWD/ci/rodin/full166
-W=$PWD/../full166-ws/src          # diretório limpo, fora do clone
+W="$WORK_ROOT/src"   # distribuição Wave 1 restaurada e verificada
+R="$W/kernel-6.6/ci/rodin/full166"
+export RODIN_CANDIDATE=1
 JOBS=4 python3 -B $R/build.py preflight --workspace $W
 JOBS=4 python3 -B $R/build.py sync      --workspace $W
 JOBS=4 python3 -B $R/build.py _config   --workspace $W
@@ -189,7 +217,7 @@ por vez. Saída Bazel e cache ficam ao lado do workspace
 
 Fases:
 - `preflight`: 37 projetos pinados, hashes dos insumos, espaço (>= 30 GiB).
-- `sync`: fetch raso de cada SHA, linkfiles do manifesto, patches em ordem.
+- `sync`: verifica checkout, árvores finais, linkfiles e hashes; zero rede.
 - `_config`: alvo `mgk_64_k66.user_config`; compara a .config gerada com
   `reference/config.txt` (publicada) e confere `-rodin-arch1`, KSU off,
   MODVERSIONS, VT, DRM_VKMS, BT_BNEP, BT_HCIVHCI. Em modo candidato a
@@ -214,15 +242,11 @@ Toolchain: Android clang 18.0.0 r510928 (sha256 dc739fc4...), ld.lld
 (27fdf993...), Bazel 7.1.1 (d9350852...), ThinLTO. Overlays:
 `DEFCONFIG_OVERLAYS="rodin.config rodin-arch.config"`.
 
-## Hosts indispensáveis
+## Rede
 
-- `github.com`: Deivisan/rodin-arch-kernel-6.6, Eron-Evan/android_kernel_device_modules-6.6,
-  Eron-Evan/android_vendor_mediatek_kernel_modules, LineageOS/android_kernel_build_bazel_mgk_rules.
-- `android.googlesource.com`: os outros 32 projetos (build/kernel, prebuilts
-  incluindo clang r510928, external/*, kernel/configs, common-modules/*).
-  Se esse host responder 403 no ambiente de nuvem, não há espelho autorizado
-  já publicado com os mesmos objetos; é preciso liberar o host ou fornecer
-  um espelho que sirva exatamente os SHAs do manifesto.
+Não há hosts de fontes obrigatórios no build. A receita nega downloads do
+Bazel e transportes Git. O workflow público valida a receita; a execução
+completa usa o runner Arch com distribuição previamente autorizada.
 
 ## Empacotamento (documentação; não acessa partição)
 

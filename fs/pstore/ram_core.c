@@ -282,10 +282,28 @@ static void notrace persistent_ram_update(struct persistent_ram_zone *prz,
 static int notrace persistent_ram_update_user(struct persistent_ram_zone *prz,
 	const void __user *s, unsigned int start, unsigned int count)
 {
-	struct persistent_ram_buffer *buffer = prz->buffer;
-	int ret = unlikely(copy_from_user(buffer->data + start, s, count)) ?
-		-EFAULT : 0;
-	persistent_ram_update_ecc(prz, start, count);
+	char bounce[256];
+	int ret = 0;
+
+	/*
+	 * Copy through a naturally aligned stack buffer instead of writing
+	 * user data straight into the persistent mapping. With mem_type=1
+	 * the mapping is Device memory and unaligned user copies can fault;
+	 * bounce chunks also keep the persistent write path identical to
+	 * persistent_ram_write().
+	 */
+	while (count) {
+		unsigned int n = min_t(unsigned int, count, sizeof(bounce));
+
+		if (copy_from_user(bounce, s, n)) {
+			ret = -EFAULT;
+			break;
+		}
+		persistent_ram_update(prz, bounce, start, n);
+		s += n;
+		start += n;
+		count -= n;
+	}
 	return ret;
 }
 
@@ -349,6 +367,12 @@ int notrace persistent_ram_write(struct persistent_ram_zone *prz,
 	persistent_ram_update(prz, s, start, c);
 
 	persistent_ram_update_header_ecc(prz);
+	/*
+	 * Make sure header and payload stores reached the memory system
+	 * before an immediate reset/panic. Normal-NC/write-combine mappings
+	 * do not guarantee drain on their own.
+	 */
+	mb();
 
 	return count;
 }
@@ -379,6 +403,8 @@ int notrace persistent_ram_write_user(struct persistent_ram_zone *prz,
 		ret = persistent_ram_update_user(prz, s, start, c);
 
 	persistent_ram_update_header_ecc(prz);
+	/* Same completion barrier as persistent_ram_write(). */
+	mb();
 
 	return unlikely(ret) ? ret : count;
 }
@@ -405,6 +431,8 @@ void persistent_ram_zap(struct persistent_ram_zone *prz)
 	atomic_set(&prz->buffer->start, 0);
 	atomic_set(&prz->buffer->size, 0);
 	persistent_ram_update_header_ecc(prz);
+	/* The zeroed header must be visible before the next reset. */
+	mb();
 }
 
 #define MEM_TYPE_WCOMBINE	0
@@ -571,6 +599,9 @@ static int persistent_ram_post_init(struct persistent_ram_zone *prz, u32 sig,
 	/* Reset missing, invalid, or single-use memory area. */
 	if (zap)
 		persistent_ram_zap(prz);
+
+	/* Flush sig/header initialization before leaving post_init. */
+	mb();
 
 	return 0;
 }

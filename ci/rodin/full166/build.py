@@ -25,9 +25,15 @@ PATCHES = [
     # candidate #603: bq28z610 falls back to its own "bms" psy when the
     # mtk_battery_manager "battery" psy is absent.
     "0007-bq28z610-bms-fallback-battery.patch",
+    # #31: diagnostic stays opt-in; no implicit module load.
+    "0007-goodix-31be1a97-stop-diag-on-error.patch",
+    "0008-goodix-31be1a97-clear-stale-event.patch",
+    "0009-goodix-31be1a97-diag-opt-in.patch",
+    "0010-goodix-31be1a97-backoff-rebased.patch",
+    "0011-goodix-31be1a97-clear-unsupported-request.patch",
 ]
-# Patches for the core kernel-6.6 project (not KDM). Applied to
-# <workspace>/kernel-6.6 during sync, hash-checked and idempotent.
+# Patches for the core kernel-6.6 project (not KDM). Already integrated
+# in the kernel tree. Keep the provenance, never apply twice.
 KERNEL_PATCHES = [
     # #532: persistent_ram_write/zap/post_init completion barriers and an
     # aligned bounce buffer for pmsg user writes.
@@ -44,6 +50,15 @@ RELEASE = "6.6.166-android15-8-maybe-dirty-rodin-arch1"
 # structural verify gate instead of byte equality with the published
 # prerelease. Default (RODIN_CANDIDATE unset/0) keeps the reproduction gate.
 CANDIDATE_CONFIG = {
+    "CONFIG_PSTORE_RAM=y": True,
+    "CONFIG_DRM_MEDIATEK_V2=y": True,
+    "CONFIG_DRM_PANEL_O10_36_02_0B_DSC_VDO=m": True,
+    "CONFIG_DRM_PANEL_O10_42_02_0A_DSC_VDO=m": True,
+    "CONFIG_DRM_VKMS=m": True,
+    "CONFIG_LEDS_MTK_DISP=m": True,
+    "CONFIG_MODVERSIONS=y": True,
+    "# CONFIG_KSU is not set": True,
+    'CONFIG_LOCALVERSION="-rodin-arch1"': True,
     "CONFIG_MFD_MT6375=m": True,
     "CONFIG_CHARGER_MT6375=m": True,
     "CONFIG_GAUGE_MT6375=m": True,
@@ -54,6 +69,16 @@ CANDIDATE_CONFIG = {
     "CONFIG_RTC_DRV_MT6685=m": True,
 }
 CANDIDATE_MODULES = (
+    "goodix_core_rodin.ko",
+    "xiaomi_touch_rodin.ko",
+    "mediatek-drm.ko",
+    "mediatek-drm-panel-drv.ko",
+    "mediatek-drm-gateic.ko",
+    "panel-o10-36-02-0b-dsc-vdo.ko",
+    "panel-o10-42-02-0a-dsc-vdo.ko",
+    "leds-mtk-disp.ko",
+    "mali_kbase_mt6899_r49.ko",
+    "vkms.ko",
     "mt6375.ko",
     "mt6375-charger.ko",
     "mt6375-battery.ko",
@@ -147,60 +172,10 @@ def preflight(a):
 
 
 def sync(a):
-    ws = Path(a.workspace).resolve()
-    ws.mkdir(parents=True, exist_ok=True)
-    t0 = time.time()
-    for p in projects():
-        d = ws / p["path"]
-        if (d / ".git").exists() and subprocess.run(
-                ["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() == p["rev"]:
-            print("have", p["path"])
-        else:
-            if d.exists():
-                shutil.rmtree(d)
-            d.mkdir(parents=True)
-            run(["git", "init", "-q", str(d)])
-            run(["git", "-C", str(d), "remote", "add", "origin", p["url"]])
-            run(["git", "-C", str(d), "fetch", "-q", "--depth", "1", "origin", p["rev"]])
-            run(["git", "-C", str(d), "checkout", "-q", "--detach", "FETCH_HEAD"])
-        head = subprocess.run(["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-        if head != p["rev"]:
-            raise SystemExit(f"HEAD mismatch {p['path']}: {head} != {p['rev']}")
-        for src, dest in p["links"]:
-            dst = ws / dest
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            if dst.is_symlink() or dst.exists():
-                dst.unlink()
-            dst.symlink_to(os.path.relpath(d / src, dst.parent))
-    # tools/bazel linkfile from build/kernel
-    tb = ws / "tools/bazel"
-    tb.parent.mkdir(parents=True, exist_ok=True)
-    if not tb.exists():
-        tb.symlink_to("../build/kernel/kleaf/bazel.sh")
-    # ordered vendor/Kleaf patches, hash-checked, idempotent
-    kdm = ws / KDM
-    for name in PATCHES:
-        pf = HERE / "patches" / name
-        if sha(pf) != pins()["inputs_sha256"]["patches/" + name]:
-            raise SystemExit("patch hash mismatch " + name)
-        if subprocess.run(["git", "-C", str(kdm), "apply", "--reverse", "--check", str(pf)],
-                          capture_output=True).returncode == 0:
-            print("already applied", name); continue
-        run(["git", "-C", str(kdm), "apply", str(pf)])
-    k6 = ws / "kernel-6.6"
-    for name in KERNEL_PATCHES:
-        pf = HERE / "patches" / name
-        if sha(pf) != pins()["inputs_sha256"]["patches/" + name]:
-            raise SystemExit("kernel patch hash mismatch " + name)
-        if subprocess.run(["git", "-C", str(k6), "apply", "--reverse", "--check", str(pf)],
-                          capture_output=True).returncode == 0:
-            print("already applied", name); continue
-        run(["git", "-C", str(k6), "apply", str(pf)])
-    oc = HERE / "patches" / OVERLAY_COPY
-    if sha(oc) != pins()["inputs_sha256"]["patches/" + OVERLAY_COPY]:
-        raise SystemExit("overlay copy hash mismatch")
-    shutil.copyfile(oc, kdm / "kernel/configs/rodin-arch.config")
-    print(f"SYNC done in {time.time() - t0:.1f}s")
+    # Validation only: a missing or dirty workspace is never auto-repaired.
+    import wave1
+    marker = wave1.validate(Path(a.workspace))
+    print("SYNC offline", marker["profile"], marker["kernel_commit"])
     return 0
 
 
@@ -213,7 +188,7 @@ def bazel(a, target, phase):
     env = dict(os.environ)
     for k in ("GH_TOKEN", "GITHUB_TOKEN", "SSH_AUTH_SOCK"):
         env.pop(k, None)
-    env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+    env.update(GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
                KBUILD_BUILD_JOBS=str(jobs), MAKEFLAGS=f"-j{jobs}",
                OUT_DIR=str(out), DEVICE_MODULES_DIR=KDM)
     # _setup_env.sh is mandatory (same as ci/rodin/build.py and the local
@@ -321,7 +296,7 @@ def _verify(a, staged):
     cand = candidate_mode()
     b = bin_dir(a)
     k = b / "mgk_64_k66_kernel_aarch64.user"
-    rep = {"physical_test": "NOT_TESTED"}
+    rep = {"physical_test": "NOT_TESTED", "profile": "6.6.166-wave1"}
     if cand:
         rep["candidate"] = True
     img = k / "Image"
@@ -441,37 +416,28 @@ def main():
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("JOBS", "4")))
     ap.add_argument("--cap12", action="store_true", help="cap jobs at 12 (DeiviHome)")
     a = ap.parse_args()
-    if a.phase == "preflight":
-        return preflight(a)
-    if a.phase == "sync":
-        return sync(a)
-    if a.phase == "_config":
-        rc = bazel(a, CONFIG_TARGET, "_config")
-        cfg = bin_dir(a) / "mgk_64_k66.user_config/out_dir/.config"
-        alt = bin_dir(a) / "mgk_64_k66_kernel_aarch64.user_config/out_dir/.config"
-        cfg = cfg if cfg.exists() else alt
-        return rc or (0 if check_config(cfg) else 1)
-    if a.phase == "core":
-        return bazel(a, CORE_TARGET, "core")
-    if a.phase == "vendor":
-        return bazel(a, VENDOR_TARGET, "vendor")
-    if a.phase == "verify":
-        return verify(a)
-    for ph in ("preflight", "sync", "_config", "core", "vendor", "verify"):
-        a.phase = ph
-        rc = main_phase(a)
+    phases = ("preflight", "sync", "_config", "core", "vendor", "verify")
+    if a.phase != "all":
+        phases = (a.phase,)
+    if "sync" not in phases and a.phase != "preflight":
+        sync(a)
+    for phase in phases:
+        rc = main_phase(a, phase)
         if rc:
             return rc
     return 0
 
 
-def main_phase(a):
-    return {"preflight": preflight, "sync": sync, "verify": verify}.get(a.phase, lambda x: None)(a) \
-        if a.phase in ("preflight", "sync", "verify") else \
-        {"_config": lambda x: bazel(x, CONFIG_TARGET, "_config"), "core": lambda x: bazel(x, CORE_TARGET, "core"),
-         "vendor": lambda x: bazel(x, VENDOR_TARGET, "vendor")}[a.phase](a)
+def main_phase(a, phase):
+    if phase == "_config":
+        rc = bazel(a, CONFIG_TARGET, "_config")
+        cfg = bin_dir(a) / "mgk_64_k66.user_config/out_dir/.config"
+        alt = bin_dir(a) / "mgk_64_k66_kernel_aarch64.user_config/out_dir/.config"
+        return rc or (0 if check_config(cfg if cfg.exists() else alt) else 1)
+    if phase in ("core", "vendor"):
+        return bazel(a, CORE_TARGET if phase == "core" else VENDOR_TARGET, phase)
+    return {"preflight": preflight, "sync": sync, "verify": verify}[phase](a)
 
 
 if __name__ == "__main__":
     sys.exit(main())
-

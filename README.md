@@ -1,3 +1,8 @@
+# Rodin 6.6.166-wave1
+
+Nesta linha use [a receita consolidada](ci/rodin/full166/README.md).
+Não executar sync da .143 nem buscar projetos avulsos. Build-only, HW0.
+
 # How do I submit patches to Android Common Kernels
 
 1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.
