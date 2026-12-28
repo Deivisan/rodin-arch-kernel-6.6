@@ -31,7 +31,7 @@ def git(repo, *args, data=None, objects=None):
                     f"GIT_{key}_DATE": "2026-12-28T00:00:00+00:00"})
     return subprocess.run(["git", "--no-replace-objects", "-C", str(repo),
                            "-c", "core.hooksPath=/dev/null", "-c", "pack.threads=2",
-                           "-c", "pack.window=0", *args], input=data, check=True,
+                           "-c", "pack.window=0", *args], input=data, env=env, check=True,
                           stdout=subprocess.PIPE).stdout
 
 
